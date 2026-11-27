@@ -347,7 +347,7 @@ function polar(){
 // ---------- story ----------
 const secs = [...document.querySelectorAll('.sec')];
 const K = [   // camera per section: target, azimuth, elevation, distance (landscape)
-  {t:[.02,1.22,0], az:.75, el:.28, d:2.1}, {t:[-.05,1.28,0], az:-.55, el:.75, d:1.15}, {t:[-.05,.95,0], az:.95, el:.12, d:2.5},
+  {t:[.02,1.22,0], az:.75, el:.28, d:2.1}, {t:[-.05,1.28,0], az:-.55, el:.75, d:1.15}, {t:[-.05,1.15,0], az:.95, el:.12, d:3},   // framed on the exploded stack (y .59 to 1.71)
   {t:[.3,.45,0], az:.9, el:.62, d:5.2}, {t:[.02,1.2,0], az:-.6, el:.22, d:1.9}, {t:[18,1,-1], az:-1.45, el:.42, d:46}];
 const tags = Object.values(parts).filter(m => m.userData.tag).map(m => { const el = document.createElement('div'); el.className = 'tag'; el.textContent = m.userData.tag; $('#tags').append(el); return {m, el}; });
 const v3 = new THREE.Vector3(), tgt = new THREE.Vector3(), camP = new THREE.Vector3(2, 1.6, 2), camT = new THREE.Vector3(0, 1.2, 0), dir = new THREE.Vector3();
