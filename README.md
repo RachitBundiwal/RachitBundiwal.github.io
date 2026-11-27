@@ -7,7 +7,6 @@ Interactive 3D projects for the browser, built with Three.js and custom GLSL sha
 | [`approval/`](approval/) | Photometric approval workspace: IES LM-63 parser (all symmetry types, TILT=INCLUDE) feeding a candela texture atlas, drag-and-drop placement in a street or office, GO / CONDITIONAL / NO-GO checks, house-side shields, GLB import, approval pack. Sample IES files in `approval/ies/` |
 | [`luminaire/`](luminaire/) | Product page for a fictional LED roadway luminaire: scroll story, exploded parts, Type II–V optics with polar plot and isolux map, catalogue-number configurator, night-street integration with photometry |
 | [`keyboard/`](keyboard/) | Product configurator: colourways, switch sounds synthesised with Web Audio, real-keyboard typing, hotspots, exploded layer stack, build code in the URL |
-| [`lighting/`](lighting/) | Photometric layout tool: street and office scenes, IES-type candela distributions, per-fragment illuminance (inverse-square and cosine law), false colour, probe, uniformity and LPD |
 | [`pintle/`](pintle/) | Scroll-driven story of a 15 kN LOX/methane pintle engine: explode, section cut, hot-fire with plume shaders and live telemetry |
 | [`furnace/`](furnace/) | Blast furnace digital twin: shell temperature field from a data texture, cutaway shader, process controls, alarms and trends |
 | [`gearbox/`](gearbox/) | Two-stage gearbox: involute gears generated from module and tooth count, phase-locked meshing, explode, x-ray, isolation |
