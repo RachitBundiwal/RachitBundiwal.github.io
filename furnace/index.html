@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blast Furnace Twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/*
+VOICE: control room operator: status first, then the reason, then the lever.
+IDEA: a furnace control-room screen: one live model, strips of instruments beside it.
+PICTURE: the furnace shell coloured by its own thermocouples; a cutaway that shows burden, cohesive zone and hearth.
+COLOUR and TYPE: night #16191c, steel #d5dbe0, white, alarm red #e8251a; Inter Tight + Inter.
+LAYOUT: model fills the left; instrument column right; on phones model on top, instruments below.
+*/
+:root{--bg:#16191c;--pan:#1c2024;--ink:#eef1f3;--dim:#8e979f;--steel:#d5dbe0;--red:#e8251a;--line:rgba(213,219,224,.12)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100vh}
+.stage{position:relative}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.over{position:absolute;left:20px;top:16px;right:20px;pointer-events:none}
+h1{font:600 clamp(24px,2.6vw,34px)/1.05 "Inter Tight",sans-serif;margin:0}
+.sub{color:var(--dim);font-size:14px;margin:4px 0 12px}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ccf6e;margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;pointer-events:auto;background:rgba(22,25,28,.7)}
+.seg button{border:0;background:none;border-radius:999px}
+.seg button[aria-pressed=true]{background:var(--steel);color:#111}
+.legend{position:absolute;left:20px;bottom:18px;font-size:13px;color:var(--dim);pointer-events:none}
+.bar{width:220px;height:8px;border-radius:4px;background:linear-gradient(90deg,#29394a,#33888f,#edc747,#e8251a);margin:6px 0 2px}
+.bar+div{display:flex;justify-content:space-between;width:220px}
+.tip{position:absolute;pointer-events:none;background:var(--steel);color:#111;font-size:13px;padding:4px 8px;border-radius:6px;transform:translate(-50%,-140%);white-space:nowrap;display:none}
+aside{background:var(--pan);border-left:1px solid var(--line);overflow-y:auto;padding:18px 20px 28px}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.big b{font:600 56px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.chip{font-size:13px;font-weight:500;padding:3px 10px;border-radius:999px;background:#2b3238;color:var(--steel)}
+.chip.al{background:var(--red);color:#fff}
+.lbl{color:var(--dim);font-size:13px;margin-top:2px}
+h2{font-size:13px;font-weight:500;color:var(--dim);margin:20px 0 8px}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
+.kpi div{padding:9px 0;border-bottom:1px solid var(--line)}
+.kpi b{display:block;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--dim)}
+.grid{display:grid;grid-template-columns:40px repeat(8,minmax(0,1fr));gap:3px;font-size:12px;font-variant-numeric:tabular-nums}
+.grid span{color:var(--dim);display:flex;align-items:center}
+.grid button{border:0;min-height:30px;border-radius:4px;color:#111;font-weight:500;padding:0;font-size:12px}
+.grid button[aria-pressed=true]{outline:2px solid #fff;outline-offset:1px}
+.trend{position:relative;height:110px}
+.trend canvas{position:absolute;inset:0;width:100%;height:100%}
+label{display:flex;justify-content:space-between;font-size:14px}
+output{color:var(--dim);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;margin:0 0 4px;accent-color:var(--steel)}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;min-height:38px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--steel);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#alarms{list-style:none;margin:0;padding:0;font-size:14px}
+#alarms li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+#alarms em{font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}
+#alarms .r{color:#ff6a5c}
+.note{font-size:13px;color:var(--dim);margin-top:18px}
+@media(max-width:860px){.app{grid-template-columns:1fr;height:auto}.stage{height:60vh}aside{border-left:0;overflow:visible}.big b{font-size:44px}}
+@media(prefers-reduced-motion:reduce){.live{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <canvas id="gl" aria-label="3D blast furnace coloured by shell temperature"></canvas>
+    <div class="over">
+      <h1>Blast furnace digital twin</h1>
+      <div class="sub"><span class="live"></span>Simulated plant feed, 2 Hz · drag to orbit, tap a sensor</div>
+      <div class="seg" role="group" aria-label="View"><button data-v="shell" aria-pressed="true">Shell temperature</button><button data-v="cut" aria-pressed="false">Cutaway</button></div>
+    </div>
+    <div class="legend">Shell temperature<div class="bar"></div><div><span>30 °C</span><span>115</span><span>200 °C</span></div></div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <aside>
+    <div class="big"><b id="maxT">–</b><span class="chip" id="state">Normal</span></div>
+    <div class="lbl" id="maxL">Hottest shell thermocouple</div>
+    <div class="kpi">
+      <div><b id="kP">–</b><span>Hot metal, t/day</span></div>
+      <div><b id="kR">–</b><span>Flame temperature, °C</span></div>
+      <div><b id="kG">–</b><span>Top gas, °C</span></div>
+      <div><b id="kH">–</b><span>Hot metal temperature, °C</span></div>
+    </div>
+    <h2>Shell thermocouples, °C</h2>
+    <div class="grid" id="grid"></div>
+    <h2 id="trendT">Trend</h2>
+    <div class="trend"><canvas id="tr"></canvas></div>
+    <h2>Process</h2>
+    <label for="hbt">Hot blast temperature <output id="oHbt"></output></label><input id="hbt" type="range" min="1050" max="1250" step="10" value="1180">
+    <label for="o2">Oxygen enrichment <output id="oO2"></output></label><input id="o2" type="range" min="0" max="8" step=".5" value="3">
+    <label for="bv">Blast volume <output id="oBv"></output></label><input id="bv" type="range" min="4500" max="7000" step="50" value="6000">
+    <h2>Fault scenarios</h2>
+    <div class="row"><button id="sHot">Stave hot spot</button><button id="sChan">Gas channelling</button><button id="sClr">Clear</button></div>
+    <h2>Alarms</h2>
+    <ul id="alarms"><li><em>–</em>No alarms</li></ul>
+    <p class="note">Generic 4,000 m³-class furnace profile. All readings come from a simplified model in the page, not plant data.</p>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const $ = s => document.querySelector(s), stage = $('.stage'), canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setClearColor(0x16191c);
+renderer.localClippingEnabled = true;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
+scene.fog = new THREE.Fog(0x16191c, 90, 180);
+const camera = new THREE.PerspectiveCamera(32, 1, .5, 500);
+camera.position.set(58, 34, 70);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 20, 0); controls.enableDamping = true; controls.minDistance = 22; controls.maxDistance = 120; controls.maxPolarAngle = 1.5;
+scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x202326, .6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(30, 50, 25); scene.add(sun);
+const clip = new THREE.Plane(new THREE.Vector3(0,0,-1), 999);
+
+// ---------- furnace profile [r, y] in metres: hearth, bosh, belly, stack, throat, top cone ----------
+const PROF = [[6,0],[6,4.2],[6.8,8],[6.8,10],[4.6,28],[4.6,30],[2.2,33]];
+const radiusAt = y => { for (let i=1;i<PROF.length;i++){ const [r0,y0] = PROF[i-1], [r1,y1] = PROF[i]; if (y <= y1) return r0 + (r1-r0)*(y-y0)/(y1-y0); } return 2.2; };
+
+// shell temperature field lives in a 64 (angle) x 66 (height) texture the shell shader samples
+const TW = 64, TH = 66, tex = new THREE.DataTexture(new Uint8Array(TW*TH), TW, TH, THREE.RedFormat);
+tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.wrapS = THREE.RepeatWrapping;
+const RAMP = `vec3 ramp(float t){ return t<.33?mix(vec3(.16,.22,.29),vec3(.2,.53,.56),t/.33):t<.66?mix(vec3(.2,.53,.56),vec3(.93,.78,.28),(t-.33)/.33):mix(vec3(.93,.78,.28),vec3(.91,.15,.1),(t-.66)/.34); }`;
+const NOISE = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}`;
+const U = {uMap:{value:tex}, uClip:{value:999}, uT:{value:0}, uCz:{value:9}, uA:{value:0}};
+
+const shell = new THREE.Mesh(new THREE.LatheGeometry(PROF.map(p => new THREE.Vector2(...p)), 128), new THREE.ShaderMaterial({uniforms:U, side:THREE.DoubleSide,
+  vertexShader:`varying vec3 vP,vN,vW; void main(){ vP=position; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:RAMP+`uniform sampler2D uMap; uniform float uClip; varying vec3 vP,vN,vW;
+    void main(){ if(vW.z>uClip) discard;
+      float a=atan(vP.z,vP.x)/6.2832+.5, T=texture2D(uMap,vec2(a,vP.y/33.)).r;
+      vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.), v=normalize(cameraPosition-vW);
+      float dif=.5+.5*max(dot(n,normalize(vec3(.5,.8,.4))),0.), fr=pow(1.-max(dot(n,v),0.),3.);
+      float seam=max(step(.965,fract(vP.y/1.25)), step(.982,fract(a*48.)))*.3;            // stave rows and columns
+      vec3 c=gl_FrontFacing ? ramp(T)*dif*(1.-seam)+fr*.18 : vec3(.42,.24,.17)*dif*(.8+.2*seam); // inside: refractory
+      gl_FragColor=vec4(c,1.); }`}));
+scene.add(shell);
+
+// cutaway section in the z=0 plane: burden layers, cohesive zone, coke bed, raceways, hearth
+const shape = new THREE.Shape();
+PROF.forEach(([r,y],i) => shape[i ? 'lineTo' : 'moveTo'](-(r-.35), y));
+PROF.slice().reverse().forEach(([r,y]) => shape.lineTo(r-.35, y));
+const section = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.ShaderMaterial({uniforms:U, transparent:true, side:THREE.DoubleSide,
+  vertexShader:`varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:NOISE+`uniform float uT,uCz,uA; varying vec2 vP;
+    void main(){ float x=abs(vP.x), y=vP.y, g=vn(vP*7.), cz=uCz+9.*(1.-x/6.8); vec3 c;
+      if(y<1.4) c=mix(vec3(1.,.5,.12),vec3(1.,.82,.45),vn(vec2(vP.x*1.2-uT*.4,y*5.)));              // hot metal
+      else if(y<2.) c=vec3(.85,.52,.2);                                                               // slag
+      else if(y<cz-.6) c=vec3(.11,.1,.1)+g*.07+vec3(.7,.25,.05)*(1.-smoothstep(2.,cz,y))*.55
+                        +step(.965,vn(vec2(vP.x*9.,y*2.5+uT*5.)))*vec3(1.,.55,.2);                    // coke bed with dripping melt
+      else if(y<cz+.6) c=mix(vec3(.85,.28,.07),vec3(1.,.62,.22),g);                                   // cohesive zone
+      else if(y<27.){ bool coke=fract((y+.35*x-uT*.15)/1.1)<.42;                                     // descending ore/coke layers
+        c=(coke?vec3(.13,.13,.14):vec3(.5,.26,.16))+g*.08+vec3(.45,.13,.03)*(1.-smoothstep(cz,cz+7.,y))*.6; }
+      else c=vec3(.07,.08,.09);                                                                       // gas space above stockline
+      c=mix(c,vec3(1.,.95,.78),exp(-(pow((x-5.3)/.9,2.)+pow((y-4.)/.5,2.))));                          // raceways
+      gl_FragColor=vec4(c,uA); }`}));
+section.visible = false; scene.add(section);
+
+// ---------- plant around the shell (merged per material) ----------
+const steelM = new THREE.MeshStandardMaterial({color:0x5a6068, metalness:.8, roughness:.45, clippingPlanes:[clip], side:THREE.DoubleSide});
+const darkM = new THREE.MeshStandardMaterial({color:0x33383d, metalness:.7, roughness:.6, clippingPlanes:[clip]});
+const up = new THREE.Vector3(0,1,0);
+const pipe = (a, b, r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+  return new THREE.CylinderGeometry(r, r, d.length(), 12).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())).translate(...A.add(B).multiplyScalar(.5).toArray()); };
+const ring = (n, f) => Array.from({length:n}, (_,i) => f(i/n*Math.PI*2));
+scene.add(new THREE.Mesh(mergeGeometries([
+  new THREE.TorusGeometry(9.2, .75, 12, 96).rotateX(Math.PI/2).translate(0,7,0),                                       // bustle main
+  ...ring(28, a => pipe([Math.cos(a)*9.2,7,Math.sin(a)*9.2], [Math.cos(a)*6.2,4,Math.sin(a)*6.2], .22)),               // tuyere stocks
+  ...ring(4, a => pipe([Math.cos(a+.8)*2.8,31.5,Math.sin(a+.8)*2.8], [Math.cos(a+.8)*3.4,42,Math.sin(a+.8)*3.4], .75)),  // gas uptakes
+  pipe([0,42.5,-4.5], [0,42.5,4.5], 1), pipe([0,42.5,0], [-12,30,0], 1.1),                                               // header, downcomer
+]), steelM));
+scene.add(new THREE.Mesh(mergeGeometries([
+  new THREE.CylinderGeometry(1.8,1.8,3,32).translate(0,34.5,0), new THREE.CylinderGeometry(2.6,.9,3,32).translate(0,37.5,0),  // bell-less top, hopper
+  ...ring(4, a => pipe([Math.cos(a)*15,0,Math.sin(a)*15], [Math.cos(a)*15,40,Math.sin(a)*15], .45)),                     // tower columns
+  new THREE.LatheGeometry([[7,4.4],[12,4.4],[12,4.8],[7,4.8],[7,4.4]].map(p => new THREE.Vector2(...p)), 64),                                           // tuyere platform
+  new THREE.BoxGeometry(1.4,1,1.6).translate(6.4,1,0),                                                                   // taphole
+]), darkM));
+const grid = new THREE.GridHelper(80, 40, 0x2a3036, 0x22272c); scene.add(grid);
+
+// ---------- thermocouples: 5 levels x 8 angles ----------
+const LV = [5.5, 9, 13, 18, 24], NA = 8, sensors = [];
+LV.forEach((y,l) => { for (let k=0;k<NA;k++){ const a = k/NA*Math.PI*2, r = radiusAt(y)+.25; sensors.push({l, k, y, a, p:new THREE.Vector3(Math.cos(a)*r, y, Math.sin(a)*r), v:50, hist:[]}); } });
+const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(.32, 12, 8), new THREE.MeshBasicMaterial({clippingPlanes:[clip]}), sensors.length);
+sensors.forEach((s,i) => dots.setMatrixAt(i, new THREE.Matrix4().setPosition(s.p)));
+scene.add(dots);
+const halo = new THREE.Mesh(new THREE.TorusGeometry(.75, .07, 8, 32), new THREE.MeshBasicMaterial({color:0xffffff})); scene.add(halo);
+
+// ---------- process model (simplified, illustrative) ----------
+const P = {hbt:1180, o2:3, bv:6000, hot:0, hotA:0, hotY:0, chan:0, chanA:0, t:0};
+const raft = () => 1600 + .38*P.hbt + 35*P.o2;
+const czRoot = () => THREE.MathUtils.clamp(8.5 + 1.2*(raft()-2153)/150 + .0006*(P.bv-6000), 7, 12);
+const adist = (a, b) => { const d = Math.abs(a-b) % (Math.PI*2); return Math.min(d, Math.PI*2-d); };
+function shellT(a, y){                                    // °C at angle a (rad), height y (m)
+  const load = .8 + .4*(P.bv-4500)/2500;
+  return 40 + 20*(1-y/33) + 34*load*Math.exp(-(((y-czRoot())/2.6)**2))
+    + 3*Math.sin(a*3 + P.t*.05)*Math.sin(y*.7)
+    + P.chan*38*Math.exp(-(adist(a,P.chanA)**2)/.12)*THREE.MathUtils.smoothstep(y, 13, 26)
+    + P.hot*120*Math.exp(-(adist(a,P.hotA)**2)/.06 - (y-P.hotY)**2/2.5);
+}
+const mapT = T => Math.max(0, Math.min(1, (T-30)/170));
+const rampJS = t => { const s = [[.16,.22,.29],[.2,.53,.56],[.93,.78,.28],[.91,.15,.1]], i = Math.min(2, t*3|0), f = t*3-i;
+  return new THREE.Color(...s[i].map((c,j) => c + (s[i+1][j]-c)*f)); };
+
+// ---------- panel ----------
+const gridEl = $('#grid'), cells = [];
+LV.forEach((y,l) => { const s = document.createElement('span'); s.textContent = y + ' m'; gridEl.append(s);
+  for (let k=0;k<NA;k++){ const b = document.createElement('button'), i = l*NA+k; b.setAttribute('aria-label', `L${l+1} at ${k*45}°`); b.onclick = () => select(i); gridEl.append(b); cells[i] = b; } });
+let sel = 2*NA + 3;
+const name = s => `L${s.l+1} · ${s.y} m · ${s.k*45}°`;
+function select(i){ sel = i; cells.forEach((c,j) => c.setAttribute('aria-pressed', j === i)); $('#trendT').textContent = 'Trend · ' + name(sensors[i]); drawTrend(); }
+const alarmsEl = $('#alarms'), active = new Set();
+const clock = () => new Date().toTimeString().slice(0,8);
+function alarm(id, on, msg){
+  if (on === active.has(id)) return;
+  on ? active.add(id) : active.delete(id);
+  if (alarmsEl.firstChild?.textContent.endsWith('No alarms')) alarmsEl.textContent = '';
+  const li = document.createElement('li'), e = document.createElement('em'), m = document.createElement('span');
+  e.textContent = clock(); m.textContent = on ? msg : msg + ' cleared'; m.className = on ? 'r' : '';
+  li.append(e, m); alarmsEl.prepend(li); while (alarmsEl.children.length > 6) alarmsEl.lastChild.remove();
+}
+for (const [id, key, fmt] of [['hbt','hbt',v=>v+' °C'],['o2','o2',v=>v+' %'],['bv','bv',v=>v.toLocaleString()+' Nm³/min']]){
+  const el = $('#'+id), out = $('#o'+id[0].toUpperCase()+id.slice(1)), set = () => { P[key] = +el.value; out.textContent = fmt(+el.value); };
+  el.addEventListener('input', set); set();
+}
+$('#sHot').onclick = () => { P.hotA = (Math.random()*8|0)*Math.PI/4 + (Math.random()-.5)*.3; P.hotY = [9,13][Math.random()*2|0] + Math.random()-.5; P.hotT = 1; };  // a burnt stave near a sensor column
+$('#sChan').onclick = () => { P.chanA = Math.random()*Math.PI*2; P.chanT = 1; };
+$('#sClr').onclick = () => { P.hotT = P.chanT = 0; };
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { cut = b.dataset.v === 'cut'; if (cut) swing = new THREE.Vector3(22, 20, 70); document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+let cut = false, swing = null;
+
+const tr = $('#tr'), tx = tr.getContext('2d');
+function drawTrend(){
+  const w = tr.clientWidth, h = tr.clientHeight, d = Math.min(devicePixelRatio, 2), H = sensors[sel].hist;
+  tr.width = w*d; tr.height = h*d; tx.scale(d, d);
+  tx.font = '12px Inter'; tx.fillStyle = '#8e979f'; tx.strokeStyle = 'rgba(213,219,224,.12)';
+  const lo = 30, hi = 200, Y = v => h - 4 - (v-lo)/(hi-lo)*(h-8);
+  for (const v of [50, 110, 170]){ tx.beginPath(); tx.moveTo(0,Y(v)); tx.lineTo(w,Y(v)); tx.stroke(); tx.fillText(v+' °C', 2, Y(v)-3); }
+  tx.strokeStyle = '#e8251a'; tx.setLineDash([4,4]); tx.beginPath(); tx.moveTo(0,Y(110)); tx.lineTo(w,Y(110)); tx.stroke(); tx.setLineDash([]);
+  tx.strokeStyle = '#d5dbe0'; tx.lineWidth = 2; tx.beginPath();
+  H.forEach((v,i) => tx[i ? 'lineTo' : 'moveTo'](w - (H.length-1-i)*w/239, Y(v))); tx.stroke();
+}
+
+// one tick = one plant sample (2 Hz): update field texture, sensors, KPIs, alarms
+function tick(){
+  P.t += .5;
+  P.hot += ((P.hotT||0) - P.hot)*.03; P.chan += ((P.chanT||0) - P.chan)*.05;     // faults build up over tens of seconds
+  for (let j=0;j<TH;j++) for (let i=0;i<TW;i++) tex.image.data[j*TW+i] = mapT(shellT((i/TW-.5)*Math.PI*2, j/(TH-1)*33))*255;
+  tex.needsUpdate = true;
+  let top = sensors[0];
+  sensors.forEach((s,i) => {
+    s.v = shellT(Math.atan2(s.p.z, s.p.x), s.y) + (Math.random()-.5)*1.2;
+    s.hist.push(s.v); if (s.hist.length > 240) s.hist.shift();
+    const c = rampJS(mapT(s.v)); dots.setColorAt(i, c);
+    cells[i].textContent = Math.round(s.v); cells[i].style.background = '#' + c.getHexString();
+    if (s.v > top.v) top = s;
+  });
+  dots.instanceColor.needsUpdate = true;
+  const R = raft(), gas = 112 + .012*(P.bv-4500) + P.chan*95 + (Math.random()-.5)*2;
+  $('#maxT').textContent = Math.round(top.v) + ' °C'; $('#maxL').textContent = 'Hottest shell thermocouple · ' + name(top);
+  $('#kP').textContent = Math.round(P.bv*1.45*(1+.04*P.o2)).toLocaleString();
+  $('#kR').textContent = Math.round(R).toLocaleString(); $('#kG').textContent = Math.round(gas); $('#kH').textContent = Math.round(1480 + .1*(R-2153));
+  alarm('shell', top.v > 110, 'High shell temperature ' + name(top));
+  alarm('gas', gas > 175, 'Top gas temperature high, check for channelling');
+  alarm('raft', R > 2300, 'Flame temperature above 2,300 °C');
+  const al = active.size > 0, st = $('#state'); st.textContent = al ? active.size + ' alarm' + (active.size > 1 ? 's' : '') : 'Normal'; st.classList.toggle('al', al);
+  U.uCz.value = czRoot();
+  drawTrend();
+}
+for (let i=0;i<240;i++) tick();   // replay 2 min of history so trends are full on load
+select(sel); setInterval(tick, 500);
+
+// ---------- picking ----------
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), tip = $('#tip');
+let down = null;
+const toNdc = e => { const r = canvas.getBoundingClientRect(); ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ptr, camera); return r; };
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; swing = null; });
+canvas.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX-down[0], e.clientY-down[1]) < 6){ toNdc(e); const h = ray.intersectObject(dots)[0]; if (h) select(h.instanceId); } });
+canvas.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = toNdc(e), h = ray.intersectObject(dots)[0];
+  tip.style.display = h ? 'block' : 'none'; if (h){ const s = sensors[h.instanceId]; tip.textContent = `${name(s)}: ${Math.round(s.v)} °C`; tip.style.left = e.clientX-r.left+'px'; tip.style.top = e.clientY-r.top+'px'; } });
+
+// ---------- frame ----------
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(stage);
+const t0 = performance.now();
+renderer.setAnimationLoop(() => {
+  U.uT.value = (performance.now()-t0)/1000;
+  U.uClip.value = clip.constant += ((cut ? 0 : 999) - clip.constant)*(cut ? .08 : 1);   // open instantly, close smoothly
+  U.uA.value += ((cut ? 1 : 0) - U.uA.value)*.08; section.visible = U.uA.value > .01;
+  halo.position.copy(sensors[sel].p); halo.quaternion.copy(camera.quaternion);   // selection ring always faces the viewer
+  if (swing){ camera.position.lerp(swing, .06); if (camera.position.distanceTo(swing) < .5) swing = null; }   // released once there
+  controls.update(); renderer.render(scene, camera);
+});
+}
+</script>
+</body>
+</html>

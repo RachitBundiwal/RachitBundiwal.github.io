@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pintle Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/*
+VOICE: test-stand engineer. Few words, every number real.
+IDEA: a product launch page for a rocket engine: assembled, taken apart, cut open, then fired.
+PICTURE: one PBR engine model in WebGL that the whole page scrolls through.
+COLOUR and TYPE: aluminium, black, international orange; LOX cobalt; night #141517 for the hot-fire. Geist.
+LAYOUT: fixed 3D stage; text column left on desktop, bottom sheet on phones; hot-fire control panel at the end.
+*/
+:root{--al:#e9eaec;--ink:#111214;--dim:#5b6067;--or:#ff4f00;--lox:#2d6cdf;--night:#141517;--line:rgba(17,18,20,.13);--sheet:rgba(233,234,236,.9)}
+html.night{--ink:#eef0f2;--dim:#9aa0a7;--line:rgba(255,255,255,.13);--sheet:rgba(20,21,23,.86)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--al);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip;transition:background .8s,color .8s}
+html.night body{background:var(--night)}
+#bg{position:fixed;inset:0;background:radial-gradient(ellipse 70% 80% at 66% 45%,#fbfbfc 0%,#e9eaec 55%,#d9dbde 100%);transition:opacity .8s}
+html.night #bg{opacity:0}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:16px max(5vw,20px);z-index:3;font-size:14px;pointer-events:none}
+header b{font-weight:600}
+header span{color:var(--dim)}
+main{position:relative;z-index:2;pointer-events:none}
+.sec{min-height:100vh;display:flex;align-items:center;padding:80px max(5vw,20px)}
+.card{width:min(390px,34vw);pointer-events:auto}
+h1{font-weight:600;font-size:clamp(38px,4.6vw,60px);line-height:1.02;letter-spacing:-.025em;margin:0 0 16px;text-wrap:balance}
+h2{font-weight:600;font-size:clamp(28px,3vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+p{margin:0 0 12px;color:var(--dim)}
+.n{font-size:13px;color:var(--or);font-weight:500;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(4,auto);gap:4px 22px;margin:22px 0 26px;justify-content:start}
+.stats b{display:block;font-size:24px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.stats span{font-size:13px;color:var(--dim)}
+.hint{font-size:14px;color:var(--dim);display:flex;align-items:center;gap:10px}
+.hint i{width:1px;height:34px;background:linear-gradient(var(--ink),transparent);animation:drop 1.8s ease-in-out infinite}
+@keyframes drop{0%{transform:scaleY(.2);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}100%{transform:scaleY(.2);transform-origin:bottom}}
+dl{display:grid;grid-template-columns:1fr auto;margin:14px 0 0;border-top:1px solid var(--line)}
+dt,dd{padding:8px 0;border-bottom:1px solid var(--line);margin:0;font-size:15px}
+dt{color:var(--dim)}dd{text-align:right;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-top:6px}
+.key i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.small{font-size:13px}
+/* hot-fire panel */
+.fire{align-items:center}
+.panel{width:min(400px,36vw);pointer-events:auto}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--or);border-color:var(--or);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.views button{min-height:38px;padding:0 14px;font-size:14px}
+.ro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+.ro div{padding:8px 0;border-bottom:1px solid var(--line)}
+.ro b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
+.ro span{font-size:13px;color:var(--dim)}
+.ro .pc b{color:var(--or)}
+.chart{position:relative;height:120px;margin:12px 0 6px}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+#log{list-style:none;margin:8px 0 0;padding:0;font-size:13px;color:var(--dim);min-height:5.2em;font-variant-numeric:tabular-nums}
+#log li:first-child{color:var(--ink)}
+#log em{font-style:normal;color:var(--or);margin-right:8px}
+.err{position:fixed;inset:auto 20px 20px;z-index:5;display:none;background:#fff;color:#111;padding:12px 16px;border-radius:10px;font-size:14px}
+@media (max-width:760px),(orientation:portrait){
+  .sec{align-items:flex-end;padding:64px 14px 14px}
+  .card,.panel{width:100%;background:var(--sheet);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:18px}
+  h1{font-size:34px}h2{font-size:26px}
+  .stats{grid-template-columns:repeat(2,auto)}
+  .stats b{font-size:20px}
+  .ro b{font-size:19px}
+  .chart{height:84px}
+  #log{min-height:3.9em}#log li:nth-child(n+4){display:none}
+  .fire .btns{margin:10px 0}
+  .fire p{display:none}
+}
+@media (prefers-reduced-motion:reduce){.hint i{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="gl" aria-label="3D model of a pintle rocket engine"></canvas>
+<header><b>Rachit</b><span>Engine design study</span></header>
+<div class="err" id="err">This page needs WebGL to draw the engine.</div>
+
+<main>
+  <section class="sec">
+    <div class="card">
+      <h1>15 kN from a single injector element</h1>
+      <p>A pressure-fed LOX and liquid-methane engine with a fuel-centred pintle injector, sized from first principles for a sea-level test stand.</p>
+      <div class="stats">
+        <div><b>15 kN</b><span>thrust</span></div>
+        <div><b>35 bar</b><span>chamber</span></div>
+        <div><b>3.2</b><span>O/F</span></div>
+        <div><b>5.82 kg/s</b><span>flow</span></div>
+      </div>
+      <div class="hint"><i></i>Scroll to take it apart</div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card">
+      <h2>Why a pintle</h2>
+      <p>A face injector spreads dozens of small elements across the head. A pintle uses one. Liquid methane leaves the post sideways and punches through a sheet of LOX coming straight down.</p>
+      <p>One number, the total momentum ratio, decides where that spray goes. Change the tip and you retune the engine without touching anything else.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card">
+      <div class="n">Part 1 of 4</div>
+      <h2>Nozzle</h2>
+      <p>Expanded to 1 atm for the sea-level stand. A 15° conical bell keeps nozzle efficiency at 0.98 and is easy to machine.</p>
+      <dl><dt>Throat diameter</dt><dd>60.8 mm</dd><dt>Exit diameter</dt><dd>140.9 mm</dd><dt>Area ratio</dt><dd>5.37</dd></dl>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card">
+      <div class="n">Part 2 of 4</div>
+      <h2>Combustion chamber</h2>
+      <p>The chamber bore sets the pintle size. A ratio of 4 between chamber and post diameter is mid-range for pintle engines. A torch igniter and a pressure tap sit near the head.</p>
+      <dl><dt>Chamber bore</dt><dd>121.7 mm</dd><dt>Chamber / pintle diameter</dt><dd>4.0</dd><dt>Characteristic length</dt><dd>≈ 1 m</dd></dl>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card">
+      <div class="n">Part 3 of 4</div>
+      <h2>Injector head</h2>
+      <p>LOX enters the side port and fills a ring-shaped cavity that feeds the gap around the post. Methane enters the dome on top and runs down the inside of the post.</p>
+      <dl><dt>LOX manifold</dt><dd>42 bar</dd><dt>LCH4 manifold</dt><dd>48 bar</dd><dt>Flange bolts</dt><dd>12</dd></dl>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card">
+      <div class="n">Part 4 of 4</div>
+      <h2>The pintle</h2>
+      <p>A polished post standing 30 mm into the chamber. Methane turns 90° at the tip and leaves through a continuous radial gap less than a millimetre high.</p>
+      <dl><dt>Post diameter</dt><dd>30.4 mm</dd><dt>Skip distance</dt><dd>30 mm</dd><dt>LOX annulus</dt><dd>1.58 mm · 24.5 m/s</dd><dt>LCH4 radial gap</dt><dd>0.625 mm · 54.9 m/s</dd></dl>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card">
+      <h2>Cut through the centreline</h2>
+      <p>Both propellants meet only once they're past the tip, so the head never sees a flame front.</p>
+      <div class="key"><span><i style="background:var(--or)"></i>Methane: dome, post bore, radial gap</span><span><i style="background:var(--lox)"></i>LOX: side port, ring cavity, annulus</span></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card">
+      <h2>What the momentum ratio buys</h2>
+      <p>The radial methane jet carries 0.7 times the momentum of the LOX sheet. That sets a spray half-angle under 35°, so a fuel-rich edge reaches the wall about 63 mm downstream and cools it. No separate film-cooling ring is needed.</p>
+      <dl><dt>Total momentum ratio</dt><dd>0.70</dd><dt>Spray half-angle</dt><dd>≤ 35.0°</dd><dt>LOX ΔP for chug margin</dt><dd>7 bar · 20% Pc</dd><dt>LCH4 ΔP</dt><dd>13 bar · 37% Pc</dd><dt>First tangential mode</dt><dd>6.2 kHz</dd></dl>
+    </div>
+  </section>
+
+  <section class="sec fire">
+    <div class="panel">
+      <h2>Hot-fire</h2>
+      <p class="small">A simplified start-up model at the design point, not test data.</p>
+      <div class="btns">
+        <button class="go" id="start">Start engine</button>
+        <button id="stop" disabled>Shut down</button>
+        <button id="snd" aria-pressed="false">Sound off</button>
+      </div>
+      <div class="views" role="group" aria-label="Camera">
+        <button data-v="stand" aria-pressed="true">Test stand</button>
+        <button data-v="cut" aria-pressed="false">Cutaway</button>
+        <button data-v="inj" aria-pressed="false">Injector</button>
+      </div>
+      <div class="ro">
+        <div class="pc"><b id="pcV">0.0</b><span>Pc, bar</span></div>
+        <div><b id="fV">0.0</b><span>Thrust, kN</span></div>
+        <div><b id="tV">–</b><span>Run time, s</span></div>
+        <div><b id="mV">0.00</b><span>Flow, kg/s</span></div>
+        <div><b id="iV">–</b><span>Isp, s</span></div>
+        <div><b id="oV">–</b><span>O/F</span></div>
+      </div>
+      <div class="chart"><canvas id="ch"></canvas></div>
+      <ul id="log"><li>Ready. Press start.</li></ul>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const $ = s => document.querySelector(s);
+const canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true}); }
+catch(e){ $('#err').style.display='block'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.localClippingEnabled = true;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 3000);
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(60, 90, 110); scene.add(key);
+const rim = new THREE.DirectionalLight(0xbcd0ff, 0.8); rim.position.set(-80, -20, -90); scene.add(rim);
+
+const rig = new THREE.Group(), engine = new THREE.Group();
+rig.add(engine); scene.add(rig);
+const clip = new THREE.Plane(new THREE.Vector3(0,0,-1), 200);
+
+// ---------- geometry helpers (units: cm, engine axis = +y, injector face at y=0) ----------
+// closed profile [r,y] -> solid of revolution; one band per edge keeps flanges crisp
+function lathe(pts, seg=128){
+  const nx = i => pts[(i+1)%pts.length];
+  if (pts.reduce((a,p,i) => a + p[0]*nx(i)[1] - nx(i)[0]*p[1], 0) < 0) pts = pts.slice().reverse();
+  return mergeGeometries(pts.map((p,i) => new THREE.LatheGeometry([new THREE.Vector2(...p), new THREE.Vector2(...nx(i))], seg)));
+}
+// merge copies of a geometry placed at [x,y,z,rotZ] -> one draw call
+const place = (geo, at) => mergeGeometries(at.map(([x,y,z,r=0]) => geo.clone().rotateZ(r).translate(x,y,z)));
+const mats = [];
+const M = (c, m, r) => { const x = new THREE.MeshStandardMaterial({color:c, metalness:m, roughness:r, clippingPlanes:[clip]}); x.userData.base = new THREE.Color(c); x.userData.r = r; mats.push(x); return x; };
+const steel = M(0xc9ccd1, 1, .26), polished = M(0xeef0f2, 1, .1), inco = M(0x8a8d92, 1, .4),
+      dark = M(0x4a4d52, 1, .45), loxM = M(0x2d6cdf, .5, .35), fuelM = M(0xff4f00, .35, .4);
+
+const parts = {};
+function part(name, list, cap){
+  const g = new THREE.Group(); engine.add(g);
+  const em = new THREE.LineBasicMaterial({color:0xff4f00, transparent:true, opacity:0, clippingPlanes:[clip]});
+  const cm = new THREE.MeshBasicMaterial({color:cap, side:THREE.BackSide, clippingPlanes:[clip]});
+  for (const [geo, mat] of list) g.add(new THREE.Mesh(geo, mat), new THREE.Mesh(geo, cm), new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), em));
+  return parts[name] = {g, em};
+}
+
+// nozzle contour
+const tan30 = Math.tan(Math.PI/6), tan15 = Math.tan(Math.PI/12);
+const inner = [[6.43,-25]];
+const y1 = -25 - (6.43-4.02)/tan30;
+inner.push([4.02, y1]);
+const arc = new THREE.CatmullRomCurve3([new THREE.Vector3(4.02,y1,0), new THREE.Vector3(3.215,-30.6,0), new THREE.Vector3(3.6,-31.8,0)]);
+arc.getPoints(10).slice(1,-1).forEach(v => inner.push([v.x, v.y]));
+inner.push([3.6,-31.8]);
+const yExit = -31.8 - (7.45-3.6)/tan15;
+for (let k=1;k<=8;k++){ const y = -31.8 + (yExit+31.8)*k/8; inner.push([3.6 + tan15*(-31.8-y), y]); }
+// wall 6 mm, outer wall offset from the inner contour; first outer point closes the exit lip
+const outer = inner.filter(p => p[1] <= -26.2).map(([r,y]) => [r+.6, y]).reverse();
+part('nozzle', [[lathe([...inner, ...outer, [6.34,-26.2], [8.6,-26.2], [8.6,-25]]), inco]], 0x3a3c40);
+
+const cyl = (r, h, s=32) => new THREE.CylinderGeometry(r, r, h, s), Z = Math.PI/2;
+part('chamber', [
+  [mergeGeometries([lathe([[6.43,0],[9,0],[9,-1.4],[7.1,-1.4],[7.1,-23.8],[8.6,-23.8],[8.6,-25],[6.43,-25]]),
+    place(cyl(.7,3.6), [[-8.9,-3.5,0,Z]]), place(cyl(.28,2.6,16), [[8.4,-12,0,Z]])]), steel],     // body, igniter boss, Pc tap
+  [mergeGeometries([new THREE.BoxGeometry(1.8,1.8,1.8).translate(-11.3,-3.5,0), place(cyl(.7,2), [[10.6,-12,0,Z]])]), dark], // igniter, transducer
+  [place(cyl(.35,.9,16), [[-12.6,-3.5,0,Z]]), fuelM],
+], 0x55585d);
+
+part('head', [
+  [lathe([[1.8,0],[9,0],[9,1.6],[5.6,1.6],[5.6,6],[1.8,6],[1.8,3],[2.6,3],[2.6,4.6],[4.8,4.6],[4.8,2.6],[1.8,2.6]]), steel], // LOX ring cavity + feed slot
+  [place(cyl(.9,5.4), [[8.3,3.6,0,Z]]), loxM],
+  [place(cyl(1.4,.7), [[11,3.6,0,Z]]), dark],
+], 0x55585d);
+
+part('dome', [
+  [lathe([[1.6075,6],[5.6,6],[5.6,8],[4.6,9.4],[1.2,9.8],[1.2,12.5],[.7,12.5],[.7,9],[3.8,8.6],[3.8,6.8],[1.6075,6.8]]), steel], // LCH4 plenum
+  [place(cyl(1.6,.6), [[0,12.2,0]]), fuelM],
+], 0x55585d);
+
+// post with 9 mm fuel bore, then the tip cap below the 0.8 mm radial gap
+part('pintle', [[mergeGeometries([lathe([[.9,6.8],[1.6075,6.8],[1.6075,-2.82],[.9,-2.82]]), lathe([[0,-2.9],[1.6075,-2.9],[1.6075,-3.02],[1.42,-3.2],[0,-3.2]])]), polished]], 0x8f949b);
+
+// bolt = shank + head + nut, 12 on an 80 mm PCD, merged into one mesh
+const bolt = mergeGeometries([cyl(.32,3.4,16).translate(0,.1,0), cyl(.62,.45,6).translate(0,1.82,0), cyl(.62,.45,6).translate(0,-1.62,0)]);
+part('bolts', [[place(bolt, Array.from({length:12}, (_,i) => { const a = (i+.5)/12*Math.PI*2; return [Math.cos(a)*8, 0, Math.sin(a)*8]; })), dark]], 0x2b2d30);
+
+// ---------- flow paths (section view) ----------
+const flowMat = c => new THREE.ShaderMaterial({
+  uniforms:{uT:{value:0}, uC:{value:new THREE.Color(c)}, uO:{value:0}},
+  transparent:true, depthWrite:false,
+  vertexShader:`varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:`uniform float uT,uO; uniform vec3 uC; varying vec2 vU;
+    void main(){ float s=step(.45,fract(vU.x*18.-uT*1.6)); gl_FragColor=vec4(mix(uC,vec3(1.),s*.35),uO); }`
+});
+const fuelFlow = flowMat(0xff4f00), loxFlow = flowMat(0x2d6cdf);
+const tube = (pts, r, m) => { const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)),false,'catmullrom',.1), 120, r, 10), m); t.renderOrder = 3; engine.add(t); };
+for (const s of [1,-1]){
+  tube([[0,12.8,0],[0,9.4,0],[0,6.5,0],[0,0,0],[0,-2.55,0],[s*.5,-2.86,0],[s*1.9,-2.86,0],[s*2.6,-3.4,0]], .3, fuelFlow);
+  tube([[s*11.6,3.6,0],[s*7,3.6,0],[s*3.7,3.8,0],[s*3.4,2.85,0],[s*2.1,2.8,0],[s*1.71,2.2,0],[s*1.71,0,0],[s*1.85,-1.6,0]], .17, loxFlow);
+}
+
+// ---------- hot-fire effects ----------
+const NOISE = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}`;
+const U = {uT:{value:0}, uI:{value:0}, uClip:{value:200}, uPx:{value:1}, uLen:{value:0}, uHeat:{value:0}};
+
+// GPU particle clouds: positions are computed in the vertex shader, so only random per-point attributes are uploaded
+const rnd = () => Math.random(), sym = () => Math.random()*2-1;
+function cloud(n, spec, mat, parent){
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n*3), 3));
+  for (const [k,[s,f]] of Object.entries(spec)) g.setAttribute(k, new THREE.BufferAttribute(Float32Array.from({length:n*s}, (_,j) => f(j/s|0)), s));
+  const p = new THREE.Points(g, mat); p.frustumCulled = false; parent.add(p);
+}
+// spray: LCH4 radial sheet + LOX axial sheet leave the tip at 35°, hit the wall ~63 mm down, then run along it
+cloud(9000, {seed:[1,rnd], phi:[1,()=>rnd()*6.2832], kind:[1,i=>i%2], jit:[3,sym]},
+  new THREE.ShaderMaterial({uniforms:U, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    vertexShader:`attribute float seed,phi,kind; attribute vec3 jit; uniform float uT,uI,uPx; varying vec3 vC; varying float vA,vZ;
+      void main(){ float t=fract(uT*.9+seed); float th=.6107, L1=7.73, s=t*23.4; float r,y;
+        if(s<L1){ r=1.72+sin(th)*s; y=-2.95-cos(th)*s; } else { r=6.15; y=-2.95-cos(th)*L1-(s-L1); }
+        vec3 p=vec3(cos(phi)*r,y,sin(phi)*r)+jit*(.08+.05*min(s,L1));   // capped so droplets stay inside the 6.43 cm wall
+        vec4 w=modelMatrix*vec4(p,1.); vZ=w.z; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv;
+        gl_PointSize=(.14+.3*smoothstep(1.,6.,s))*uPx/-mv.z;
+        vC=mix(kind<.5?vec3(1.,.45,.15):vec3(.35,.6,1.),vec3(1.,.8,.5),smoothstep(2.5,7.,s));
+        vA=uI*(1.-smoothstep(12.,23.,s))*smoothstep(0.,.5,s); }`,
+    fragmentShader:`uniform float uClip; varying vec3 vC; varying float vA,vZ;
+      void main(){ if(vZ>uClip) discard; float d=length(gl_PointCoord-.5); if(d>.5) discard; gl_FragColor=vec4(vC,vA*(1.-d*2.)*.5); }`}), engine);
+// flame sheet + chamber glow
+const flame = new THREE.Mesh(lathe([[1.8,-3.1],[6.25,-9.3],[6.25,-24.8],[3.0,-24.8],[1.8,-6]], 96),
+  new THREE.ShaderMaterial({uniforms:U, transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+    vertexShader:`varying vec3 vP; varying float vZ,vF; void main(){ vP=position; vec4 w=modelMatrix*vec4(position,1.); vZ=w.z;
+      vec3 n=normalize(normalMatrix*normal), v=normalize(-(viewMatrix*w).xyz); vF=1.-abs(dot(n,v)); gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader:NOISE+`uniform float uT,uI,uClip; varying vec3 vP; varying float vZ,vF;
+      void main(){ if(vZ>uClip) discard; float a=atan(vP.z,vP.x); float n=vn(vec2(a*4.,vP.y*.6-uT*9.));
+        float k=clamp((-vP.y-3.)/22.,0.,1.); vec3 c=mix(vec3(1.,.93,.78),vec3(1.,.45,.12),k);
+        gl_FragColor=vec4(c,uI*(.03+.2*vF)*(.4+.6*n)*(1.-k*.6)); }`}));
+engine.add(flame);
+const chamberLight = new THREE.PointLight(0xff8a3c, 0, 0, 2); chamberLight.position.set(0,-12,0); engine.add(chamberLight);
+// throat heat glow
+const glow = new THREE.Mesh(lathe([[3.85,-27],[4.25,-30.6],[4.6,-35],[4.0,-35],[3.75,-30.6],[3.6,-27]], 96),
+  new THREE.ShaderMaterial({uniforms:U, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    vertexShader:`varying float vY,vZ; void main(){ vY=position.y; vec4 w=modelMatrix*vec4(position,1.); vZ=w.z; gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader:`uniform float uHeat,uClip; varying float vY,vZ; void main(){ if(vZ>uClip) discard; float g=exp(-pow((vY+30.8)/2.2,2.)); gl_FragColor=vec4(1.,.32,.08,uHeat*g*.9); }`}));
+engine.add(glow);
+// exhaust plume
+function plumeLayer(r0, r1, len, core){
+  const geo = new THREE.CylinderGeometry(r0, r1, len, 64, 80, true);
+  geo.translate(0, yExit - len/2, 0);
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({uniforms:{...U, uCore:{value:core}}, transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+    vertexShader:`uniform float uLen; varying float vD,vF; varying vec2 vA;
+      void main(){ vD=1.-uv.y; vA=uv; vec4 w=modelMatrix*vec4(position,1.); vec3 n=normalize(normalMatrix*normal), v=normalize(-(viewMatrix*w).xyz);
+        vF=abs(dot(n,v)); gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader:NOISE+`uniform float uT,uI,uLen,uCore; varying float vD,vF; varying vec2 vA;
+      void main(){ float L=max(uLen,.02); float fade=1.-smoothstep(L*.35,L,vD);
+        float dia=pow(.5+.5*cos(vD*6.2832*5.2),8.)*exp(-vD*2.4)*uCore;
+        float n=vn(vec2(vA.x*24.,vD*30.-uT*40.));
+        vec3 c=mix(vec3(.55,.66,1.),vec3(.62,.42,.95),vD*1.4)+vec3(1.,.9,.85)*dia*1.6;
+        float a=pow(vF,1.4)*fade*uI*((.28+.4*uCore)*exp(-vD*1.6)*(.7+.3*n)+dia*.9);
+        gl_FragColor=vec4(c,a); }`}));
+  m.frustumCulled = false; engine.add(m); return m;
+}
+plumeLayer(7.2, 11.5, 95, 0); plumeLayer(5.3, 2.2, 60, 1);
+const plumeLight = new THREE.PointLight(0x9fb2ff, 0, 0, 2); plumeLight.position.set(0, yExit-12, 0); engine.add(plumeLight);
+// igniter flash
+const ign = new THREE.Mesh(new THREE.SphereGeometry(.9,16,12), new THREE.MeshBasicMaterial({color:0xffa040, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false}));
+ign.position.set(-6.6,-3.5,0); engine.add(ign);
+const ignLight = new THREE.PointLight(0xff7a2a, 0, 0, 2); ignLight.position.set(-12,-3.5,3); engine.add(ignLight);
+// vapour: chill-down bleed at both inlets, nitrogen purge at the nozzle
+function vapour(n, emitters, spd){
+  const V = () => ({value:new THREE.Vector3()});
+  const u = {uT:U.uT, uPx:U.uPx, uI:{value:0}, uE0:V(), uE1:V(), uD0:V(), uD1:V(), uSpd:{value:spd}};
+  cloud(n, {seed:[1,rnd], src:[1,i=>i%emitters], rnd:[3,sym]}, new THREE.ShaderMaterial({uniforms:u, transparent:true, depthWrite:false,
+    vertexShader:`attribute float seed,src; attribute vec3 rnd; uniform float uT,uPx,uI,uSpd; uniform vec3 uE0,uE1,uD0,uD1; varying float vA;
+      void main(){ float t=fract(uT*.32+seed); vec3 e=src<.5?uE0:uE1, d=src<.5?uD0:uD1;
+        vec3 p=e+d*t*uSpd+rnd*(.3+t*4.5)+vec3(0.,-t*t*4.,0.);
+        vec4 mv=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*mv; gl_PointSize=(1.5+t*13.)*uPx/-mv.z;
+        vA=uI*(1.-t)*smoothstep(0.,.12,t)*.14; }`,
+    fragmentShader:`varying float vA; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(.93,.96,1.,vA*smoothstep(.5,0.,d)); }`}), scene);
+  return u;
+}
+const bleed = vapour(1400, 2, 6), purge = vapour(900, 1, 16);
+// emitter points and directions in engine coordinates: LOX inlet, LCH4 inlet, nozzle exit
+const EMIT = [[bleed.uE0, bleed.uD0, [11.4,3.6,0], [1,0,0]], [bleed.uE1, bleed.uD1, [0,12.6,0], [0,1,0]], [purge.uE0, purge.uD0, [0,yExit,0], [0,-1,0]]];
+
+// ---------- story timeline ----------
+const secs = [...document.querySelectorAll('.sec')];
+const ss = (a,b,x) => { const t = Math.min(1, Math.max(0, (x-a)/(b-a))); return t*t*(3-2*t); };
+const bump = (x,a,b) => ss(a,a+.35,x)*(1-ss(b-.35,b,x));
+const K = [
+  {t:[0,-19,0], az:.62, el:.2,  ext:70},
+  {t:[0,-4,0],  az:-.55,el:.28, ext:40},
+  {t:[0,-26,0], az:.45, el:.14, ext:122},
+  {t:[0,-22,0], az:.3,  el:.12, ext:124},
+  {t:[0,-14,0], az:.18, el:.14, ext:116},
+  {t:[0,8,0],   az:.38, el:.22, ext:48},
+  {t:[0,2.5,0], az:.0,  el:.03, ext:24},
+  {t:[0,-6,0],  az:.0,  el:.05, ext:46},
+];
+const VIEWS = {stand:{t:[0,-56,0], az:.6, el:.12, ext:128}, cut:{t:[0,-14,0], az:.02, el:.05, ext:50}, inj:{t:[0,-4,0], az:.04, el:.06, ext:32}};
+let view = 'stand';
+
+// ---------- hot-fire model ----------
+const At = 2.906e-3, cstar = 1748, g0 = 9.80665;   // 15 kN, Pc 35 bar, eta_c* 0.95
+const S = {mode:'idle', t:0, Pc:0, dPc:0, cmd:0, wn:9, z:.75, q:[], frost:0, frostT:0, vap:0, vapT:0, pur:0, purT:0, ig:0, igT:0, heat:0, run0:0, hist:[]};
+const logEl = $('#log');
+function log(msg){ const li = document.createElement('li'); const e = document.createElement('em'); e.textContent = 'T+' + Math.max(0,S.t-3.3).toFixed(1); li.append(e, msg); logEl.prepend(li); while (logEl.children.length > 5) logEl.lastChild.remove(); }
+function seq(list){ S.q = list.map(([dt,msg,fn]) => ({at:S.t+dt, msg, fn})); }
+$('#start').addEventListener('click', () => {
+  if (S.mode !== 'idle' && S.mode !== 'safe') return;
+  logEl.textContent = ''; S.t = 0; S.hist = []; S.mode = 'start'; S.heat = 0;
+  $('#start').disabled = true; $('#stop').disabled = false;
+  seq([
+    [0,   'Chill-down: bleeding LOX and LCH4 through the lines', () => { S.vapT = 1; S.frostT = 1; }],
+    [2.6, 'Torch igniter on', () => S.igT = 1],
+    [3.0, 'LOX valve open, LOX lead'],
+    [3.15,'LCH4 valve open', () => { S.cmd = 35; S.wn = 9; S.z = .75; }],
+    [3.3, 'Ignition confirmed, Pc rising', () => S.vapT = .1],
+    [3.9, 'Igniter off', () => S.igT = 0],
+    [4.6, 'Mainstage: 35 bar, 15 kN', () => { S.mode = 'run'; S.run0 = S.t; }],
+    [16.6,'Planned cutoff', shutdown],
+  ]);
+  audioOn && audio();
+});
+function shutdown(){
+  if (S.mode === 'idle' || S.mode === 'safe' || S.mode === 'down') return;
+  S.mode = 'down'; $('#stop').disabled = true;
+  seq([
+    [0,   'LOX valve closed', () => { S.cmd = 0; S.wn = 14; S.z = 1; S.igT = 0; S.vapT = 0; }],
+    [.15, 'LCH4 valve closed, fuel-rich shutdown'],
+    [.6,  'Nitrogen purge', () => S.purT = 1],
+    [2.6, 'Purge off. Engine safe.', () => { S.purT = 0; S.frostT = 0; S.mode = 'safe'; $('#start').disabled = false; $('#start').textContent = 'Fire again'; }],
+  ]);
+}
+$('#stop').addEventListener('click', shutdown);
+document.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => {
+  view = b.dataset.v;
+  document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b));
+}));
+
+// sound: filtered noise rumble, only after a click
+let ac, gainN, audioOn = false;
+function audio(){
+  if (ac) return;
+  try {
+    ac = new AudioContext(); const len = ac.sampleRate*2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    let last = 0; for (let i=0;i<len;i++){ last = (last + .02*(Math.random()*2-1))/1.02; d[i] = last*3.5; }
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    gainN = ac.createGain(); gainN.gain.value = 0; src.connect(lp).connect(gainN).connect(ac.destination); src.start();
+  } catch(e){ ac = null; }
+}
+$('#snd').addEventListener('click', e => {
+  audioOn = !audioOn; e.currentTarget.setAttribute('aria-pressed', audioOn); e.currentTarget.textContent = audioOn ? 'Sound on' : 'Sound off';
+  if (audioOn) audio(); if (ac && ac.state === 'suspended') ac.resume();
+});
+
+// chart
+const ch = $('#ch'), cx = ch.getContext('2d');
+function drawChart(){
+  const w = ch.clientWidth, h = ch.clientHeight, dpr = Math.min(devicePixelRatio,2);
+  if (ch.width !== w*dpr || ch.height !== h*dpr){ ch.width = w*dpr; ch.height = h*dpr; }
+  cx.setTransform(dpr,0,0,dpr,0,0); cx.clearRect(0,0,w,h);
+  const night = document.documentElement.classList.contains('night');
+  cx.strokeStyle = night ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.1)'; cx.lineWidth = 1;
+  cx.fillStyle = night ? '#9aa0a7' : '#5b6067'; cx.font = '12px Geist, sans-serif';
+  for (const v of [0,20,40]){ const y = h-6-(v/45)*(h-14); cx.beginPath(); cx.moveTo(0,y); cx.lineTo(w,y); cx.stroke(); cx.fillText(v+' bar', 2, y-3); }
+  const H = S.hist; if (H.length < 2) return;
+  const t1 = H[H.length-1][0], t0 = t1 - 20;
+  const line = (i, scale, col) => { cx.beginPath(); cx.strokeStyle = col; cx.lineWidth = 2;
+    H.forEach((p,k) => { const x = (p[0]-t0)/20*w, y = h-6-(p[i]/scale)*(h-14); k ? cx.lineTo(x,y) : cx.moveTo(x,y); }); cx.stroke(); };
+  line(2, 20, night ? 'rgba(238,240,242,.75)' : 'rgba(17,18,20,.6)');
+  line(1, 45, '#ff4f00');
+}
+
+// ---------- frame ----------
+// reused every frame, so the loop allocates nothing
+const v3 = new THREE.Vector3(), camPos = new THREE.Vector3(0,0,200), camTgt = new THREE.Vector3(), tgt = new THREE.Vector3(), dir = new THREE.Vector3(), FROST = new THREE.Color(0xf2f6fa);
+const lerp = THREE.MathUtils.lerp, tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+let W = 1, H = 1, wide = true, px = 0, py = 0;
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse'){ px = e.clientX/innerWidth - .5; py = e.clientY/innerHeight - .5; } });
+function resize(){
+  W = innerWidth; H = innerHeight; wide = W/H > 1 && W > 760;
+  renderer.setSize(W, H, false); camera.aspect = W/H;
+  rig.rotation.z = wide ? Math.PI/2 : 0;   // horizontal test stand on landscape, vertical on phones
+  U.uPx.value = renderer.getPixelRatio()*H*.9;
+}
+addEventListener('resize', resize); resize();
+const ro = $('#pcV'), fo = $('#fV'), mo = $('#mV'), io = $('#iV'), oo = $('#oV'), to = $('#tV');
+const clock = new THREE.Clock();
+let clipC = 200, lastUI = 0;
+
+function frame(){
+  const raw = clock.getDelta(), dt = Math.min(raw, .05), time = clock.elapsedTime;   // dt for visuals; the engine sim runs on real time
+  U.uT.value += dt * (reduce ? .4 : 1);
+  // timeline: one unit per section, fractional while scrolling through it
+  let T = 0;
+  secs.forEach((s,i) => { const r = s.getBoundingClientRect(); if (r.top <= 0) T = i + Math.min(1, -r.top/r.height); });
+  T = Math.min(T, secs.length-1);
+  const fire = ss(6.6, 7.4, T);
+  document.documentElement.classList.toggle('night', T > 6.85);
+
+  // explode
+  const back = 1 - ss(4.75, 5.4, T);
+  const off = {nozzle:-18*ss(1.3,2.1,T), chamber:-8*ss(2.3,3.1,T), bolts:7*ss(3.15,3.6,T), dome:16*ss(3.25,4.0,T), pintle:10*ss(4.1,4.6,T), head:0};
+  for (const k in off) parts[k].g.position.y = off[k]*back;
+  const act = {nozzle:bump(T,1.4,2.75), chamber:bump(T,2.4,3.75), head:bump(T,3.3,4.7), dome:bump(T,3.3,4.7), bolts:bump(T,3.3,4.7), pintle:bump(T,4.2,5.4)};
+  for (const k in act) parts[k].em.opacity = act[k]*.9;
+
+  // section plane: 60 = nothing cut, 0 = cut at the centreline
+  const ease = r => 1 - Math.exp(-dt*r);
+  const open = T > 6.7 ? +(view === 'stand') : 1 - ss(4.9, 5.5, T)*(1 - ss(6.4, 6.9, T));
+  clipC += (60*open - clipC)*ease(5);
+  clip.constant = U.uClip.value = clipC;
+  fuelFlow.uniforms.uO.value = loxFlow.uniforms.uO.value = .95*ss(5,5.5,T)*(1-ss(6.4,6.8,T));
+  fuelFlow.uniforms.uT.value = loxFlow.uniforms.uT.value = U.uT.value;
+
+  // hot-fire simulation
+  if (S.mode !== 'idle'){
+    const st = Math.min(raw, .25), n = Math.ceil(st/.005);
+    S.t += st;
+    while (S.q.length && S.t >= S.q[0].at){ const e = S.q.shift(); e.msg && log(e.msg); e.fn && e.fn(); }
+    // Pc as a 2nd-order response to the valve command (wn, zeta set per phase)
+    for (let k=0;k<n;k++){ S.dPc += (S.wn*S.wn*(S.cmd - S.Pc) - 2*S.z*S.wn*S.dPc)*st/n; S.Pc = Math.max(0, S.Pc + S.dPc*st/n); }
+  }
+  for (const [k,r] of [['frost',.9],['vap',3],['pur',4],['ig',12]]) S[k] += (S[k+'T'] - S[k])*ease(r);
+  const Pc = S.Pc + (S.Pc > 5 ? (Math.random()-.5)*.35 : 0);
+  const I = Math.min(1.1, Pc/35);
+  S.heat = Math.min(1, Math.max(0, S.heat + dt*(I > .5 ? .07 : -.05)));
+  const F = Math.max(0, At*(1.630*Pc*1e5 - 5.37*101325))/1000, md = Pc*1e5*At/cstar;
+  U.uI.value = I; U.uLen.value = ss(6, 32, Pc); U.uHeat.value = S.heat;
+  chamberLight.intensity = 160*I; plumeLight.intensity = 2600*I*fire;
+  const flick = S.ig*(.6 + .4*Math.sin(time*60)*Math.sin(time*23));
+  ign.material.opacity = flick; ignLight.intensity = 300*flick;
+  for (const m of [steel, loxM, fuelM, dark]){ m.color.copy(m.userData.base).lerp(FROST, S.frost*.55); m.roughness = m.userData.r + S.frost*.4; }
+  rig.updateMatrixWorld();
+  bleed.uI.value = S.vap; purge.uI.value = S.pur;
+  for (const [e,d,p,n] of EMIT){ rig.localToWorld(e.value.set(...p)); d.value.set(...n).applyQuaternion(rig.quaternion); }
+  if (gainN) gainN.gain.value = audioOn ? Math.min(.9, I*.75 + S.vap*.05 + S.pur*.08) : 0;
+  if (S.mode !== 'idle'){ S.hist.push([S.t, Pc, F]); while (S.hist.length && S.hist[0][0] < S.t - 21) S.hist.shift(); }
+  if (time - lastUI > .08){
+    lastUI = time;
+    ro.textContent = Pc.toFixed(1); fo.textContent = F.toFixed(1); mo.textContent = md.toFixed(2);
+    io.textContent = md > 1 && F > 1 ? Math.round(F*1000/(md*g0)) : '–';
+    oo.textContent = Pc > 5 ? '3.20' : '–';
+    to.textContent = S.mode === 'run' || S.mode === 'down' ? (S.t - S.run0).toFixed(1) : '–';
+    drawChart();
+  }
+
+  // camera
+  // camera: blend the two keyframes around T, fit `ext` along the engine axis into the free screen area
+  const i0 = Math.min(K.length-1, T|0), u = ss(0, 1, T - i0), A = K[i0], B = K[i0+1] || VIEWS[view];
+  const az = lerp(A.az, B.az, u) + (T < 1 ? Math.sin(time*.25)*.12 : 0) + px*.18, el = lerp(A.el, B.el, u) + py*.08;
+  const regionH = wide ? 1 : T > 6.6 ? .44 : .5;                 // phone: engine sits above the bottom sheet
+  const dist = lerp(A.ext, B.ext, u)/2/(tanHalf*(wide ? W*.62/H : regionH))*(wide ? 1.06 : 1.18);
+  rig.localToWorld(tgt.set(...A.t).lerp(v3.set(...B.t), u));
+  dir.set(Math.cos(el)*Math.sin(az), Math.sin(el), Math.cos(el)*Math.cos(az)).applyQuaternion(rig.quaternion);
+  camPos.lerp(v3.copy(tgt).addScaledVector(dir, dist), ease(5)); camTgt.lerp(tgt, ease(5));
+  camera.position.copy(camPos);
+  if (I > .3 && !reduce && view !== 'inj') camera.position.add(v3.set(rnd()-.5, rnd()-.5, 0).multiplyScalar(.18*I));  // mainstage shake
+  camera.lookAt(camTgt);
+  camera.setViewOffset(W, H, wide ? -.19*W : 0, wide ? 0 : (.48 - regionH/2)*H, W, H);    // centre the engine in the free area
+  camera.updateProjectionMatrix();
+
+  key.intensity = 1.6*(1 - fire*.6); rim.intensity = .8*(1 - fire*.3);
+  for (const m of mats) m.envMapIntensity = 1 - fire*.55;
+  renderer.toneMappingExposure = 1 + fire*.1;
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+frame();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arden RL Luminaire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/*
+VOICE: a US lighting maker's product launch: calm, exact, spec-sheet honest.
+IDEA: the product page and the catalogue page in one scroll, ending on the street it was made for.
+PICTURE: one LED roadway luminaire, turned, opened, its light pattern drawn, then installed on poles at night.
+COLOUR and TYPE: studio white and graphite, light-amber accent from the LEDs; night street at the end; DM Sans.
+LAYOUT: fixed 3D stage; story column left (bottom sheet on phones); configurator and street controls live in their sections.
+*/
+:root{--ink:#111214;--dim:#5e636a;--line:rgba(17,18,20,.12);--acc:#d9822b;--sheet:rgba(244,245,247,.9)}
+html.night{--ink:#eef0f2;--dim:#9aa1a8;--line:rgba(238,240,242,.13);--sheet:rgba(14,16,19,.86)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;background:#f1f2f4;overflow-x:clip;transition:background .8s,color .8s}
+html.night body{background:#07090d}
+#bg{position:fixed;inset:0;background:radial-gradient(ellipse 70% 75% at 64% 42%,#fff,#eceef1 60%,#dfe2e6);transition:opacity .8s}
+html.night #bg{opacity:0}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+header{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;padding:16px max(5vw,20px);z-index:3;font-size:14px;pointer-events:none}
+header b{font-weight:700;letter-spacing:.02em}
+header span{color:var(--dim)}
+main{position:relative;z-index:2;pointer-events:none}
+.sec{min-height:100vh;display:flex;align-items:center;padding:76px max(5vw,20px)}
+.card{width:min(400px,34vw);pointer-events:auto}
+h1{font-size:clamp(40px,5vw,66px);line-height:1;letter-spacing:-.03em;margin:0 0 14px;font-weight:700}
+h2{font-size:clamp(28px,3vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;font-weight:700;text-wrap:balance}
+p{margin:0 0 12px;color:var(--dim)}
+.stats{display:grid;grid-template-columns:repeat(2,auto);gap:10px 28px;margin:20px 0 24px;justify-content:start}
+.stats b{display:block;font-size:24px;font-weight:700;white-space:nowrap}
+.stats span{font-size:13px;color:var(--dim)}
+.hint{font-size:14px;color:var(--dim)}
+dl{display:grid;grid-template-columns:1fr auto;margin:12px 0 0;border-top:1px solid var(--line)}
+dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+dt{color:var(--dim)}dd{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.lbl{font-size:13px;color:var(--dim);margin:14px 0 6px;display:flex;justify-content:space-between}
+.lbl output{color:var(--ink);font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+button{font:500 14px "DM Sans",sans-serif;color:var(--ink);background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+html.night button{background:rgba(255,255,255,.05)}
+button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+html.night button[aria-pressed=true]{background:var(--ink);color:#111}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sw button{width:40px;height:40px;padding:0;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.sw button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 3px #fff}
+.sw i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.polar{display:flex;gap:14px;align-items:center;margin-top:14px}
+#polar{width:170px;height:170px;flex:none}
+.key{font-size:13px;color:var(--dim)}
+.key i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.code{margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.6);display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.code b{font-size:16px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.code span{font-size:12px;color:var(--dim);display:block}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--acc)}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);margin-top:12px}
+.res div{padding:8px 0;border-bottom:1px solid var(--line)}
+.res b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.res span{font-size:12px;color:var(--dim)}
+.tag{position:fixed;left:0;top:0;z-index:2;font:500 13px "DM Sans",sans-serif;background:rgba(255,255,255,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;padding:4px 11px;pointer-events:none;white-space:nowrap;transition:opacity .3s;opacity:0;color:#111}
+.tag::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin-right:7px;vertical-align:1px}
+.note{font-size:12px;color:var(--dim);margin-top:12px}
+.leg{font-size:12px;color:var(--dim);margin-top:10px}
+.leg .bar{height:8px;border-radius:4px;background:linear-gradient(90deg,#0a1a5c,#1c70d1,#26c2b0,#9ce15c,#ffd140,#ff7a2e,#e02919,#850a1a);margin-bottom:2px}
+.leg .ticks{display:flex;justify-content:space-between}
+@media (max-width:760px),(orientation:portrait){
+  .sec{align-items:flex-end;padding:60px 12px 12px}
+  .card{width:100%;background:var(--sheet);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px;padding:16px}
+  h1{font-size:38px}h2{font-size:26px}.stats b{font-size:20px}#polar{width:130px;height:130px}.tag{font-size:11px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="gl" aria-label="3D model of the Arden RL roadway luminaire"></canvas>
+<header><b>ARDEN</b><span>Roadway luminaires</span></header>
+<div id="tags"></div>
+<main>
+  <section class="sec"><div class="card">
+    <h1>Arden RL</h1>
+    <p>An LED roadway luminaire that lights the road, not the sky. One housing, five lumen packages, four optics.</p>
+    <div class="stats"><div><b>6k–24k lm</b><span>delivered</span></div><div><b>150 lm/W</b><span>efficacy</span></div><div><b>Type II–V</b><span>optics</span></div><div><b>IP66</b><span>optical chamber</span></div></div>
+    <div class="hint">Scroll to see inside</div>
+  </div></section>
+
+  <section class="sec"><div class="card">
+    <h2>Cooling you can see</h2>
+    <p>The die-cast aluminium housing is its own heat sink. Open fins along the top shed heat and rain, so the LEDs run cool and dirt washes off instead of building up.</p>
+    <dl><dt>Housing</dt><dd>Die-cast aluminium</dd><dt>Weight</dt><dd>7.8 kg</dd><dt>Effective projected area</dt><dd>0.06 m²</dd></dl>
+  </div></section>
+
+  <section class="sec"><div class="card">
+    <h2>Seven parts, no tools</h2>
+    <p>The door drops on a hinge to reach the driver, and the light engine comes out as one piece. Everything below the gasket is sealed to IP66.</p>
+    <dl><dt>Driver</dt><dd>0–10 V dimming, 10 kV surge</dd><dt>Light engine</dt><dd>24 LEDs, one optic each</dd><dt>Controls</dt><dd>ANSI 7-pin receptacle</dd></dl>
+  </div></section>
+
+  <section class="sec"><div class="card">
+    <h2>Optics that fit the road</h2>
+    <p>Each LED has its own lens. Swap the lens array and the same fixture lights a narrow residential street or a wide intersection.</p>
+    <div class="lbl">Distribution</div><div class="chips" id="cDist"></div>
+    <div class="polar"><canvas id="polar"></canvas><div class="key"><div><i style="background:var(--acc)"></i>Along the road</div><div><i style="background:#4a7bd1"></i>Across the road</div><p style="margin-top:8px;font-size:12px">Relative intensity from nadir.</p></div></div>
+    <div class="lbl">On the ground <output id="oPeak"></output></div><div class="chips" id="cMap"></div>
+    <div class="leg" id="leg"><div class="bar"></div><div class="ticks"><span>0</span><span>0.4</span><span>1.5</span><span>3.4</span><span>6 fc</span></div></div>
+    <div class="lbl">Lumen package</div><div class="chips" id="cLm2"></div>
+    <div class="lbl">Colour temperature</div><div class="chips" id="cCct2"></div>
+  </div></section>
+
+  <section class="sec"><div class="card">
+    <h2>Build your Arden</h2>
+    <div class="lbl">Finish <output id="oFin"></output></div><div class="chips sw" id="cFin"></div>
+    <div class="lbl">Lumen package</div><div class="chips" id="cLm"></div>
+    <div class="lbl">Colour temperature</div><div class="chips" id="cCct"></div>
+    <div class="lbl">Controls</div><div class="chips" id="cCtl"></div>
+    <div class="lbl">House-side shield</div><div class="chips" id="cHs"></div>
+    <div class="code"><div><span>Catalogue number</span><b id="code">–</b></div><button id="copy">Copy</button></div>
+    <dl id="spec"></dl>
+  </div></section>
+
+  <section class="sec"><div class="card">
+    <h2>On the street</h2>
+    <p>Your configuration on 30 ft poles along a two-lane road. The road is lit by the fixture's own photometry.</p>
+    <div class="lbl">Pole spacing <output id="oSp"></output></div><input type="range" id="sp" min="20" max="60" step=".5" value="36.6" aria-label="Pole spacing">
+    <div class="lbl">Mounting height <output id="oMh"></output></div><input type="range" id="mh" min="6" max="12" step=".1" value="9.1" aria-label="Mounting height">
+    <div class="res"><div><b id="rAvg">–</b><span>Average, fc</span></div><div><b id="rUni">–</b><span>Avg : min</span></div><div><b id="rW">–</b><span>Watts per pole</span></div></div>
+    <p class="note">Fictional product; specifications are sample values. Road light uses modelled candela curves and the inverse-square and cosine law, with no shadows.</p>
+  </div></section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const $ = s => document.querySelector(s), canvas = $('#gl'), R = Math.PI/180, FT = 3.28084, FC = 10.7639;
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a)/(b - a))); return t*t*(3 - 2*t); };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- product options ----------
+const DIST = {T2:['Type II',{kind:0, a:12*R, g0:70*R, s:.32, wd:.35}], T3:['Type III',{kind:0, a:28*R, g0:67*R, s:.34, wd:.3}],
+              T4:['Type IV',{kind:0, a:45*R, g0:63*R, s:.36, wd:.25}], T5:['Type V',{kind:1, g0:55*R, s:.38, wd:.4}]};
+const FIN = {DGY:['Dark grey','#4b5057'], DBZ:['Bronze','#55412f'], BLK:['Black','#1c1d1f'], WHT:['White','#e3e4e1']};
+const LM = {P1:6000, P2:9000, P3:12000, P4:18000, P5:24000}, EFF = 150;
+const CCT = [2700, 3000, 4000, 5000], CTL = {'7P':'7-pin receptacle', PC:'Photocell', NO:'None'};
+const cfg = {dist:'T3', fin:'DGY', lm:'P3', cct:3000, ctl:'PC', hs:false, sp:36.6, mh:9.1, map:'iso'};
+function kelvin(k){ const t = k/100, r = t <= 66 ? 255 : 329.7*Math.pow(t-60, -.1332), g = t <= 66 ? 99.47*Math.log(t) - 161.1 : 288.1*Math.pow(t-60, -.0755), b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5*Math.log(t-10) - 305;
+  return [r,g,b].map(v => Math.min(255, Math.max(0, v))/255); }
+
+// ---------- photometry (same model in GLSL and JS) ----------
+const MAXF = 16;
+const GLSL = `#define MAXF ${MAXF}
+uniform int uN; uniform vec4 uP[MAXF], uK[MAXF], uK2[MAXF];
+float lobe(vec3 d, vec3 al, vec3 fw, float g0, float ph, float s){ vec3 a=sin(g0)*(cos(ph)*al+sin(ph)*fw)-vec3(0.,cos(g0),0.); float c=acos(clamp(dot(d,a),-1.,1.)); return exp(-c*c/(2.*s*s)); }
+float inten(int i, vec3 d){ vec4 k=uK[i], q=uK2[i]; float dn=-d.y; if(dn<=0.) return 0.;
+  float y=uP[i].w, g=acos(dn), I; vec3 al=vec3(cos(y),0.,sin(y)), fw=vec3(-sin(y),0.,cos(y));
+  if(k.x<.5){ I=lobe(d,al,fw,q.x,k.y,q.y)+lobe(d,al,fw,q.x,3.14159265-k.y,q.y)+q.z*exp(-g*g/.5); I*=mix(1.,.15,q.w*smoothstep(0.,.25,-dot(d,fw))); }
+  else I=exp(-(g-q.x)*(g-q.x)/(2.*q.y*q.y))+q.z*exp(-g*g/.5);
+  return I*smoothstep(0.,.12,dn)*k.w; }
+float illum(vec3 p, vec3 n){ float E=0.; for(int i=0;i<MAXF;i++){ if(i>=uN) break; vec3 v=p-uP[i].xyz; float d2=max(dot(v,v),.04); vec3 d=v*inversesqrt(d2); E+=inten(i,d)*max(dot(n,-d),0.)/d2; } return E; }`;
+function intenJS(f, d){ const dn = -d[1]; if (dn <= 0) return 0;
+  const al = [Math.cos(f.yaw),0,Math.sin(f.yaw)], fw = [-Math.sin(f.yaw),0,Math.cos(f.yaw)], g = Math.acos(Math.min(1, dn)), dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const lobe = ph => { const sg = Math.sin(f.g0), a = [sg*(Math.cos(ph)*al[0]+Math.sin(ph)*fw[0]), -Math.cos(f.g0), sg*(Math.cos(ph)*al[2]+Math.sin(ph)*fw[2])], c = Math.acos(Math.max(-1, Math.min(1, dot(d,a)))); return Math.exp(-c*c/(2*f.s*f.s)); };
+  const I = f.kind === 0 ? (lobe(f.a) + lobe(Math.PI - f.a) + f.wd*Math.exp(-g*g/.5))*(1 - .85*f.sh*ss(0, .25, -dot(d,fw))) : Math.exp(-((g-f.g0)**2)/(2*f.s*f.s)) + f.wd*Math.exp(-g*g/.5);
+  return I*ss(0, .12, dn)*f.I0; }
+const norm = {};
+function normalise(f, lm){ const key = [f.kind, f.a, f.g0, f.s, f.wd].join(); if (!norm[key]){ let s = 0; const t = {...f, yaw:0, I0:1, sh:0};
+  for (let i=0;i<48;i++) for (let j=0;j<96;j++){ const g = (i+.5)/48*Math.PI/2, p = (j+.5)/96*Math.PI*2; s += intenJS(t, [Math.sin(g)*Math.cos(p), -Math.cos(g), Math.sin(g)*Math.sin(p)])*Math.sin(g)*(Math.PI/96)*(Math.PI/48); }
+  norm[key] = s; } return lm/norm[key]; }
+
+// ---------- renderer ----------
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
+const camera = new THREE.PerspectiveCamera(30, 1, .05, 800);
+const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(2.5, 6, 3.5); key.target.position.set(0, 1.1, 0); key.castShadow = true;   // key, cool rim, warm fill
+Object.assign(key.shadow.camera, {left:-1.2, right:1.2, top:1.2, bottom:-1.2, near:1, far:14}); key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .01; key.shadow.radius = 4;
+const rim = new THREE.DirectionalLight(0xc8d8ff, 1.3); rim.position.set(-3, 2.5, -4);
+const fill = new THREE.DirectionalLight(0xffe6d2, .35); fill.position.set(-4, 1, 3);
+scene.add(key, key.target, rim, fill);
+const U = {uN:{value:0}, uP:{value:Array.from({length:MAXF}, () => new THREE.Vector4())}, uK:{value:Array.from({length:MAXF}, () => new THREE.Vector4())},
+  uK2:{value:Array.from({length:MAXF}, () => new THREE.Vector4())}, uCct:{value:new THREE.Color()}, uExp:{value:8}, uMode:{value:0}, uMax:{value:6*FC}, uFade:{value:0}, uScale:{value:1}, uLight:{value:0},
+  uHaze:{value:new THREE.Color(.012, .015, .022)}, uHazeK:{value:.011}};
+function photo(hex, kind = 0, spec = 0){ return new THREE.ShaderMaterial({uniforms:{...U, uAlb:{value:new THREE.Color(hex)}, uKind:{value:kind}, uSpec:{value:spec}}, transparent:kind === 3, depthWrite:kind !== 3,
+  vertexShader:`varying vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:GLSL+`
+    uniform vec3 uAlb,uCct,uHaze; uniform float uExp,uMode,uMax,uFade,uKind,uScale,uLight,uSpec,uHazeK; varying vec3 vW,vN;
+    void light(vec3 p, vec3 n, vec3 v, out float E, out float S){ E=0.; S=0.;          // diffuse illuminance plus a glossy highlight per fixture
+      for(int i=0;i<MAXF;i++){ if(i>=uN) break; vec3 l=p-uP[i].xyz; float d2=max(dot(l,l),.04); vec3 d=l*inversesqrt(d2); float c=max(dot(n,-d),0.), I=inten(i,d)/d2;
+        E+=I*c; S+=I*c*pow(max(dot(n,normalize(v-d)),0.),48.); } }
+    float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    vec3 ramp(float t){ vec3 c[8]=vec3[8](vec3(.04,.1,.36),vec3(.11,.44,.82),vec3(.15,.76,.69),vec3(.61,.88,.36),vec3(1.,.82,.25),vec3(1.,.48,.18),vec3(.88,.16,.1),vec3(.52,.04,.1));   // ends on deep red, not white
+      t=clamp(t,0.,1.)*7.; int i=int(min(floor(t),6.)); return mix(c[i],c[i+1],t-float(i)); }
+    void main(){ vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.), v=normalize(cameraPosition-vW), alb=uAlb, glow=vec3(0.); float E, S;
+      if(uKind==3.){ E=illum(vec3(vW.x*uScale,0.,vW.z*uScale),vec3(0.,1.,0.));       // studio floor = the road at real scale, in lux
+        float lv=sqrt(E/uMax), r=1.-smoothstep(1.8,3.2,length(vW.xz));
+        vec3 col=uLight>.5 ? vec3(.02)+uCct*E/16. : ramp(lv)*(.82+.18*step(.07,fract(lv*8.)));
+        gl_FragColor=vec4(col,uFade*r*(uLight>.5 ? 1. : smoothstep(.02,.12,lv)));
+      } else {
+      light(vW,n,v,E,S);
+      if(uKind==1.){ float z=abs(vW.z); alb*=.85+.3*hsh(floor(vW.xz*8.)); if(abs(z-.12)<.06) alb=vec3(.62,.48,.1); if(abs(z-3.45)<.07) alb=vec3(.72); }
+      if(uKind==2.){ vec2 f=vec2(abs(n.x)>.5?vW.z:vW.x, vW.y), c=floor(f/vec2(3.2,3.4)), r=fract(f/vec2(3.2,3.4));
+        if(f.y>1. && r.x>.3 && r.x<.7 && r.y>.3 && r.y<.75){ alb=vec3(.05,.06,.08); if(hsh(c+floor(vW.x/40.))>.78) glow=vec3(1.,.72,.42)*.22; } }
+      vec3 col=alb*uCct*E/uExp + uCct*S*uSpec/uExp + alb*.02 + glow;
+      gl_FragColor=vec4(mix(col,uHaze,1.-exp(-length(cameraPosition-vW)*uHazeK)),1.);      // night haze
+      }
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`}); }
+
+// ---------- the luminaire (metres, origin at housing underside, nose toward +x) ----------
+const peel = (() => { const c = Object.assign(document.createElement('canvas'), {width:128, height:128}), g = c.getContext('2d'), d = g.createImageData(128, 128);   // powder-coat orange peel
+  for (let i=0;i<d.data.length;i+=4){ d.data[i] = d.data[i+1] = d.data[i+2] = 110 + Math.random()*60; d.data[i+3] = 255; } g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 26); return t; })();
+const finishM = new THREE.MeshPhysicalMaterial({color:FIN[cfg.fin][1], metalness:.35, roughness:.55, clearcoat:.25, clearcoatRoughness:.5, bumpMap:peel, bumpScale:1.2});
+const frameM = new THREE.MeshStandardMaterial({color:'#a4a9ae', metalness:.8, roughness:.35});
+const darkM = new THREE.MeshStandardMaterial({color:'#2a2d31', metalness:.3, roughness:.6});
+const boardM = new THREE.MeshStandardMaterial({color:'#ecece8', roughness:.5});
+const lensM = new THREE.MeshPhysicalMaterial({color:'#e9f1f7', roughness:.08, metalness:0, transparent:true, opacity:.55});
+const ledM = new THREE.MeshBasicMaterial({color:'#fff4dd'}), cellM = new THREE.MeshStandardMaterial({color:'#dfe2e5', roughness:.4});
+const half = x => x <= .22 ? .07 + .09*ss(-.26, -.02, x) : .16*Math.sqrt(Math.max(0, 1 - ((x - .22)/.14)**2));
+function outline(scale = 1){ const top = [], N = 48; for (let i=0;i<=N;i++){ const x = -.36 + .72*i/N; top.push(new THREE.Vector2(x*scale, half(x)*scale)); }
+  return new THREE.Shape([...top, ...top.slice(1, -1).reverse().map(v => new THREE.Vector2(v.x, -v.y))]); }
+const slab = (shape, h, y, bevel = 0) => new THREE.ExtrudeGeometry(shape, {depth:h, curveSegments:8, bevelEnabled:!!bevel, bevelThickness:bevel, bevelSize:bevel*.8, bevelSegments:4}).rotateX(-Math.PI/2).translate(0, y, 0);
+const cylX = (r, l) => new THREE.CylinderGeometry(r, r, l, 24).rotateZ(Math.PI/2);
+const lum = new THREE.Group();
+const PARTS = [   // name, geometry, material, explode offset [x,y,z], tag
+  ['housing', mergeGeometries([slab(outline(), .07, 0, .014), ...Array.from({length:7}, (_,i) => new THREE.BoxGeometry(.3, .035, .007).translate(-.07, .1, -.09 + i*.03).toNonIndexed())]), finishM, [0,0,0], 'Die-cast housing'],
+  ['mount', mergeGeometries([cylX(.032, .14).translate(-.42, .04, 0), cylX(.04, .02).translate(-.36, .04, 0)]), finishM, [-.3,.12,0], 'Slipfitter mount'],
+  ['receptacle', new THREE.CylinderGeometry(.045, .045, .025, 32).translate(-.04, .1, 0), darkM, [0,.16,0], '7-pin receptacle'],
+  ['cell', mergeGeometries([new THREE.CylinderGeometry(.042, .042, .05, 32).translate(-.04, .138, 0), new THREE.SphereGeometry(.042, 24, 12, 0, Math.PI*2, 0, Math.PI/2).translate(-.04, .163, 0)]), cellM, [0,.3,0], 'Photocell'],
+  ['driver', new THREE.BoxGeometry(.16, .045, .1).translate(-.17, .03, 0), darkM, [0,-.16,0], 'Driver, 0–10 V'],
+  ['gasket', (() => { const s = outline(.96); s.holes.push(outline(.9)); return slab(s, .006, -.006); })(), darkM, [0,-.26,0], 'Silicone gasket'],
+  ['board', new THREE.BoxGeometry(.3, .006, .2).translate(.1, -.01, 0), boardM, [0,-.36,0], 'LED board, 24 LEDs'],
+  ['leds', mergeGeometries(Array.from({length:24}, (_,i) => new THREE.BoxGeometry(.012, .004, .012).translate(-.01 + (i%6)*.045, -.015, -.068 + (i/6|0)*.045))), ledM, [0,-.36,0]],
+  ['optics', mergeGeometries(Array.from({length:24}, (_,i) => new THREE.SphereGeometry(.019, 16, 8, 0, Math.PI*2, Math.PI/2, Math.PI/2).translate(-.01 + (i%6)*.045, -.017, -.068 + (i/6|0)*.045))), lensM, [0,-.46,0], 'Optic array'],
+  ['shield', new THREE.BoxGeometry(.006, .045, .22).translate(-.05, -.04, 0), darkM, [0,-.46,0]],
+  ['door', (() => { const s = outline(.95); s.holes.push(outline(.8)); return slab(s, .012, -.03); })(), frameM, [0,-.58,0], 'Hinged door'],
+];
+const parts = {};
+for (const [n, g, m, ex, tag] of PARTS){ const mesh = new THREE.Mesh(g, m); mesh.userData = {ex:new THREE.Vector3(...ex), tag, c:new THREE.Box3().setFromBufferAttribute(g.attributes.position).getCenter(new THREE.Vector3())}; lum.add(mesh); parts[n] = mesh; }
+lum.traverse(m => m.castShadow = m.receiveShadow = m.isMesh);
+const studio = new THREE.Group(); studio.add(lum); lum.position.y = 1.2; scene.add(studio);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3.4, 64).rotateX(-Math.PI/2).translate(0, .002, 0), photo('#fff', 3)); studio.add(floor);
+const catcher = new THREE.Mesh(new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI/2), new THREE.ShadowMaterial({opacity:.16})); catcher.receiveShadow = true; studio.add(catcher);
+const radial = (stops) => { const c = Object.assign(document.createElement('canvas'), {width:64, height:64}), g = c.getContext('2d'), r = g.createRadialGradient(32,32,0,32,32,32);
+  stops.forEach(([o, col]) => r.addColorStop(o, col)); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+const glowM = new THREE.SpriteMaterial({map:radial([[0,'rgba(255,255,255,1)'],[.2,'rgba(255,255,255,.35)'],[1,'rgba(255,255,255,0)']]), blending:THREE.AdditiveBlending, depthWrite:false, transparent:true});
+const studioGlow = new THREE.Sprite(glowM.clone()); studioGlow.position.set(.11, 1.17, 0); studioGlow.scale.set(.9, .5, 1); studio.add(studioGlow);
+
+// ---------- the street (hidden until the last section) ----------
+const street = new THREE.Group(); street.visible = false; scene.add(street);
+const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); street.add(m); return m; };
+const ROAD = 3.66, WALK = 2.4, poleM = new THREE.MeshStandardMaterial({color:'#2b2e33', metalness:.6, roughness:.5});
+const blobM = new THREE.MeshBasicMaterial({map:radial([[0,'rgba(0,0,0,.75)'],[.6,'rgba(0,0,0,.35)'],[1,'rgba(0,0,0,0)']]), transparent:true, depthWrite:false});   // soft contact shadow
+const blob = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI/2), blobM); m.position.set(x, .025, z); return m; };
+{ const road = photo('#303134', 1, .35), walk = photo('#8d8a84', 0, .05), bld = photo('#6e6a66', 2), grass = photo('#2d3a2a');
+  box(180, .02, ROAD*2, road, 0, 0, 0);
+  for (const s of [1,-1]){ box(180, .15, WALK, walk, 0, .075, s*(ROAD + WALK/2)); box(180, .04, 3, grass, 0, .02, s*(ROAD + WALK + 1.5));
+    for (let x=-84;x<90;x+=14 + Math.abs(x*7 % 5)){ const h = 7 + (Math.abs(x*13) % 9); box(11 + (Math.abs(x) % 3), h, 10, bld, x, h/2, s*(ROAD + WALK + 8)); } }
+  for (const [x, z, c] of [[-8, -1.8, '#38506b'], [14, 1.8, '#7a2c25']]){ const m = photo(c, 0, .7); box(4.6, .75, 1.85, m, x, .55, z); box(2.4, .55, 1.7, m, x - .2, 1.2, z); street.add(blob(5.6, 2.8, x, z)); } }
+const poles = new THREE.Group(); street.add(poles);
+let fx = [];
+function install(){                                     // poles on the south side, the configured luminaire on each arm
+  poles.clear(); fx = [];
+  const D = DIST[cfg.dist][1], arm = 1.8, pz = -(ROAD + .45);
+  for (let x = 0; x < 88; x += cfg.sp) for (const px of x ? [x, -x] : [0]){
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(.08, .13, cfg.mh, 12).translate(0, cfg.mh/2, 0), poleM); p.position.set(px, 0, pz);
+    const a = new THREE.Mesh(new THREE.BoxGeometry(.07, .07, arm).translate(0, cfg.mh - .05, -pz/Math.abs(pz)*arm/2), poleM); a.position.set(px, 0, pz);
+    const l = lum.clone(); l.position.set(px, cfg.mh - .08, pz + arm + .36); l.rotation.y = -Math.PI/2; l.children.forEach(c => c.position.set(0,0,0));
+    const g = new THREE.Sprite(glowM); g.position.set(px, cfg.mh - .14, pz + arm + .46); g.scale.setScalar(1.4 + LM[cfg.lm]/14000);
+    poles.add(p, a, l, g, beam(px, pz + arm + .46), blob(1, 1, px, pz));
+    const f = {...D, x:px, y:cfg.mh - .1, z:pz + arm + .46, yaw:0, sh:cfg.hs ? 1 : 0}; f.I0 = normalise(f, LM[cfg.lm]); fx.push(f);
+  }
+  upload(fx);
+  const pts = []; for (let x = .25; x < cfg.sp; x += .5) for (let z = -ROAD + .25; z < ROAD; z += .5) pts.push([x, 0, z]);
+  const E = pts.map(p => fx.reduce((s, f) => { const v = [p[0]-f.x, p[1]-f.y, p[2]-f.z], d2 = v[0]**2+v[1]**2+v[2]**2, l = Math.sqrt(d2); return s + intenJS(f, v.map(c => c/l))*(-v[1]/l)/d2; }, 0));
+  const avg = E.reduce((a,b) => a+b)/E.length, min = Math.min(...E);
+  $('#rAvg').textContent = (avg/FC).toFixed(2); $('#rUni').textContent = (avg/min).toFixed(1) + ' : 1'; $('#rW').textContent = Math.round(LM[cfg.lm]/EFF);
+  $('#oSp').textContent = Math.round(cfg.sp*FT) + ' ft'; $('#oMh').textContent = Math.round(cfg.mh*FT) + ' ft';
+}
+function upload(list){ U.uN.value = list.length; list.forEach((f,i) => { U.uP.value[i].set(f.x, f.y, f.z, f.yaw); U.uK.value[i].set(f.kind, f.a || 0, 0, f.I0); U.uK2.value[i].set(f.g0, f.s, f.wd, f.sh); }); }
+// studio light source: the fixture's optic centre, nose (street side) toward +x
+// visible light cone: an open cone under the lens, skewed by the distribution, faded along its length and at its edges
+const BEAM = {T2:[1,.25], T3:[.8,.45], T4:[.5,.65], T5:[0,0]};
+const beamM = new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color()}, uO:{value:.06}}, transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+  vertexShader:`varying float vT,vF; void main(){ vT=1.-uv.y; vec4 mv=modelViewMatrix*vec4(position,1.); vF=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz))); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader:`uniform vec3 uC; uniform float uO; varying float vT,vF; void main(){ float a=uO*pow(1.-vT,1.3)*pow(vF,1.2)*smoothstep(0.,.04,vT); gl_FragColor=vec4(uC*a,a); }`});
+function beam(x, z){ const h = cfg.mh - .15, R0 = cfg.mh*.75, [al, fw] = BEAM[cfg.dist], geo = new THREE.CylinderGeometry(.15, R0, h, 48, 1, true).translate(0, -h/2, 0), p = geo.attributes.position;
+  for (let i=0;i<p.count;i++){ const t = -p.getY(i)/h; p.setX(i, p.getX(i)*(1 + al*t)); p.setZ(i, p.getZ(i) + fw*R0*t); }
+  const m = new THREE.Mesh(geo, beamM); m.position.set(x, cfg.mh - .15, z); return m; }
+let studioF;
+function studioFix(){   // the studio floor stands in for the road: same fixture at the real mounting height and lumens, scaled down
+  const S = cfg.mh/1.17, f = {...DIST[cfg.dist][1], x:.12*S, y:cfg.mh, z:0, yaw:-Math.PI/2, sh:cfg.hs ? 1 : 0}; f.I0 = normalise(f, LM[cfg.lm]); U.uScale.value = S;
+  let mx = 0; for (let x = -24; x <= 24; x += .5) for (let z = -24; z <= 24; z += .5){ const v = [x-f.x, -f.y, z-f.z], d2 = v[0]**2+v[1]**2+v[2]**2, l = Math.sqrt(d2); mx = Math.max(mx, intenJS(f, v.map(c => c/l))*f.y/l/d2); }
+  $('#oPeak').textContent = `Peak ${(mx/FC).toFixed(2)} fc at ${Math.round(cfg.mh*FT)} ft`; return studioF = f; }
+
+// ---------- configurator ----------
+function chips(el, opts, key, render){ $(el).replaceChildren(...opts.map(([id, label, dot]) => { const b = document.createElement('button'); b.setAttribute('aria-pressed', cfg[key] === id);
+  if (dot){ const i = document.createElement('i'); i.style.background = dot; b.append(i); } if (render) render(b, id); else b.append(label);
+  b.setAttribute('aria-label', label); b.onclick = () => { cfg[key] = id; apply(); }; return b; })); }
+function apply(){
+  chips('#cDist', Object.entries(DIST).map(([k,v]) => [k, v[0]]), 'dist');
+  chips('#cFin', Object.entries(FIN).map(([k,v]) => [k, v[0]]), 'fin', (b, id) => b.style.background = FIN[id][1]);
+  for (const id of ['#cLm', '#cLm2']) chips(id, Object.entries(LM).map(([k,v]) => [k, (v/1000) + 'k lm']), 'lm');
+  for (const id of ['#cCct', '#cCct2']) chips(id, CCT.map(k => [k, k + ' K', 'rgb(' + kelvin(k).map(v => v*255|0) + ')']), 'cct');
+  chips('#cMap', [['iso', 'Isolux map'], ['light', 'Light pool']], 'map'); U.uLight.value = +(cfg.map === 'light'); $('#leg').style.display = cfg.map === 'iso' ? '' : 'none';
+  chips('#cCtl', Object.entries(CTL), 'ctl'); chips('#cHs', [[false, 'Off'], [true, 'On']], 'hs');
+  finishM.color.set(FIN[cfg.fin][1]); $('#oFin').textContent = FIN[cfg.fin][0];
+  parts.cell.visible = cfg.ctl === 'PC'; parts.receptacle.visible = cfg.ctl !== 'NO'; parts.shield.visible = cfg.hs;
+  const k = kelvin(cfg.cct), ref = kelvin(4000), w = k.map((v,i) => v/ref[i]), l = .2126*w[0] + .7152*w[1] + .0722*w[2];
+  U.uCct.value.setRGB(...w.map(v => v/l)); glowM.color.copy(U.uCct.value); studioGlow.material.color.copy(U.uCct.value); beamM.uniforms.uC.value.copy(U.uCct.value); beamM.uniforms.uO.value = .1 + .12*LM[cfg.lm]/24000; document.documentElement.style.setProperty('--acc', 'rgb(' + k.map(v => v*215|0) + ')');
+  const code = ['ARD-RL', cfg.lm, String(cfg.cct).slice(0,2) + 'K', cfg.dist, cfg.fin, cfg.ctl + (cfg.hs ? '-HS' : '')].join(' ');
+  $('#code').textContent = code;
+  const W = LM[cfg.lm]/EFF;
+  $('#spec').replaceChildren(...[['Delivered lumens', LM[cfg.lm].toLocaleString() + ' lm'], ['Input power', Math.round(W) + ' W'], ['Distribution', DIST[cfg.dist][0] + (cfg.hs ? ', shielded' : '')], ['CRI', '70 min'], ['Input', '120–277 V']]
+    .flatMap(([a,b]) => [Object.assign(document.createElement('dt'), {textContent:a}), Object.assign(document.createElement('dd'), {textContent:b})]));
+  polar(); install(); studioFix();
+}
+$('#copy').onclick = async () => { try { await navigator.clipboard.writeText($('#code').textContent); $('#copy').textContent = 'Copied'; } catch(e){ $('#copy').textContent = 'Blocked'; } setTimeout(() => $('#copy').textContent = 'Copy', 1500); };
+$('#sp').oninput = e => { cfg.sp = +e.target.value; install(); };
+$('#mh').oninput = e => { cfg.mh = +e.target.value; install(); studioFix(); };
+
+// polar candela plot: vertical angle from nadir in the along-road and across-road planes
+const pc = $('#polar'), px2 = pc.getContext('2d');
+function polar(){
+  const s = pc.clientWidth, d = Math.min(devicePixelRatio, 2); pc.width = pc.height = s*d; px2.setTransform(d,0,0,d,0,0);
+  const night = document.documentElement.classList.contains('night'), cx = s/2, cy = s*.18, r = s*.78, f = {...DIST[cfg.dist][1], yaw:0, I0:1, sh:cfg.hs ? 1 : 0};
+  px2.strokeStyle = night ? 'rgba(255,255,255,.15)' : 'rgba(0,0,0,.12)'; px2.lineWidth = 1;
+  for (const k of [.33, .66, 1]){ px2.beginPath(); px2.arc(cx, cy, r*k, 0, Math.PI); px2.stroke(); }
+  for (const a of [0, 30, 60, 90]) for (const sg of [1,-1]){ px2.beginPath(); px2.moveTo(cx, cy); px2.lineTo(cx + sg*r*Math.sin(a*R), cy + r*Math.cos(a*R)); px2.stroke(); }
+  const curve = (phiR, phiL, col) => { const pts = []; let mx = 0;
+    for (let g = -89; g <= 89; g += 1){ const ph = g < 0 ? phiL : phiR, gr = Math.abs(g)*R, I = intenJS(f, [Math.sin(gr)*Math.cos(ph), -Math.cos(gr), Math.sin(gr)*Math.sin(ph)]); pts.push([g*R, I]); mx = Math.max(mx, I); }
+    return [pts, col, mx]; };
+  const cs = [curve(0, Math.PI, getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()), curve(Math.PI/2, -Math.PI/2, '#4a7bd1')], M = Math.max(...cs.map(c => c[2]));
+  for (const [pts, col] of cs){ px2.beginPath(); px2.strokeStyle = col; px2.lineWidth = 2;
+    pts.forEach(([g, I], i) => { const rr = r*I/M; px2[i ? 'lineTo' : 'moveTo'](cx + rr*Math.sin(g), cy + rr*Math.cos(g)); }); px2.stroke(); }
+}
+
+// ---------- story ----------
+const secs = [...document.querySelectorAll('.sec')];
+const K = [   // camera per section: target, azimuth, elevation, distance (landscape)
+  {t:[.02,1.22,0], az:.75, el:.28, d:2.1}, {t:[-.05,1.28,0], az:-.55, el:.75, d:1.15}, {t:[-.05,.95,0], az:.95, el:.12, d:2.5},
+  {t:[.3,.45,0], az:.9, el:.62, d:5.2}, {t:[.02,1.2,0], az:-.6, el:.22, d:1.9}, {t:[18,1,-1], az:-1.45, el:.42, d:46}];
+const tags = Object.values(parts).filter(m => m.userData.tag).map(m => { const el = document.createElement('div'); el.className = 'tag'; el.textContent = m.userData.tag; $('#tags').append(el); return {m, el}; });
+const v3 = new THREE.Vector3(), tgt = new THREE.Vector3(), camP = new THREE.Vector3(2, 1.6, 2), camT = new THREE.Vector3(0, 1.2, 0), dir = new THREE.Vector3();
+let W = 1, H = 1, wide = true, spin = 0, px = 0;
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') px = e.clientX/innerWidth - .5; });
+function resize(){ W = innerWidth; H = innerHeight; wide = W/H > 1 && W > 760; renderer.setSize(W, H, false); camera.aspect = W/H; polar(); }
+addEventListener('resize', resize); resize(); apply();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05), k = 1 - Math.exp(-dt*5);
+  let T = 0; secs.forEach((s,i) => { const r = s.getBoundingClientRect(); if (r.top <= 0) T = i + Math.min(1, -r.top/r.height); }); T = Math.min(T, K.length - 1);
+  const night = T > 4.5; street.visible = night; studio.visible = !night;
+  // explode in section 2, light pattern in section 3
+  const ex = ss(1.3, 2, T)*(1 - ss(2.5, 3.1, T));
+  for (const m of Object.values(parts)) m.position.copy(m.userData.ex).multiplyScalar(ex);
+  const lit = ss(2.6, 3.1, T)*(1 - ss(3.6, 4.1, T));
+  document.documentElement.classList.toggle('night', night || (cfg.map === 'light' && lit > .5));   // light pool reads on a dark stage
+  U.uFade.value = lit; ledM.color.setRGB(1, .96, .87).multiplyScalar(1 + 5*Math.max(lit, +night)); studioGlow.material.opacity = lit;
+  upload(night ? fx : [studioF]);
+  if (!reduce && T < 1) spin += dt*.15;
+  // camera
+  const i0 = Math.min(K.length - 2, T|0), u = ss(0, 1, T - i0), A = K[i0], B = K[i0 + 1], L = (a, b) => a + (b - a)*u;
+  const az = L(A.az, B.az) + Math.sin(spin)*.3 + px*.15, el = L(A.el, B.el), dist = L(A.d, B.d)*(wide ? Math.max(1, 1.5*H/W*1.2) : 1.9);
+  tgt.set(...A.t).lerp(v3.set(...B.t), u); dir.set(Math.cos(el)*Math.sin(az), Math.sin(el), Math.cos(el)*Math.cos(az));
+  camP.lerp(v3.copy(tgt).addScaledVector(dir, dist), k); camT.lerp(tgt, k);
+  camera.position.copy(camP); camera.lookAt(camT);
+  camera.setViewOffset(W, H, wide ? -.17*W : 0, wide ? 0 : .2*H, W, H); camera.updateProjectionMatrix();
+  for (const m of [finishM, frameM, darkM, boardM, cellM]) m.envMapIntensity = night ? .12 : 1;
+  key.intensity = night ? .08 : 2.4; rim.intensity = night ? .05 : 1.3; fill.intensity = night ? .02 : .35; key.castShadow = !night;
+  renderer.render(scene, camera);
+  // part tags during the explode
+  for (const {m, el} of tags){ const on = ex > .85 && m.visible; el.style.opacity = on ? 1 : 0; if (!on) continue;
+    m.localToWorld(v3.copy(m.userData.c)).project(camera); el.style.transform = `translate(${(v3.x*.5 + .5)*W + 26}px, ${(-v3.y*.5 + .5)*H}px) translateY(-50%)`; }
+});
+}
+</script>
+</body>
+</html>

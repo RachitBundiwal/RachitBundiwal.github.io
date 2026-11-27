@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lighting Layout Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/*
+VOICE: a lighting designer's tool: numbers you can stamp on a drawing.
+IDEA: the photometric layout software lighting makers give specifiers, running in a browser.
+PICTURE: a street at night or an office, lit only by the fixtures you place, switchable to a foot-candle map.
+COLOUR and TYPE: near-black studio, white type, the accent is the light itself (the chosen colour temperature); Inter Tight + Inter.
+LAYOUT: scene left with mode switch, legend and probe; specification and results column right; phones stack.
+*/
+:root{--bg:#101214;--pan:#16191c;--ink:#eef0f2;--dim:#8f969d;--line:rgba(238,240,242,.12);--cct:#ffd9a8;--ok:#7bd88f;--bad:#ff6b5e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100vh}
+.stage{position:relative}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:absolute;left:18px;top:14px;right:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;pointer-events:none}
+h1{font:600 clamp(22px,2.4vw,30px)/1.1 "Inter Tight",sans-serif;margin:0}
+.sub{color:var(--dim);font-size:14px;margin-top:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:rgba(16,18,20,.75);pointer-events:auto}
+.seg button{border:0;background:none;border-radius:999px;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111}
+.cams{position:absolute;left:18px;bottom:16px}
+.legend{position:absolute;right:16px;bottom:16px;font-size:12px;color:var(--dim);display:none;background:rgba(16,18,20,.75);padding:8px 10px;border-radius:10px}
+.legend .bar{width:200px;height:8px;border-radius:4px;margin:4px 0 2px;background:linear-gradient(90deg,#0b1a5c,#1d6fd1,#25c2b0,#9be15d,#ffd23f,#ff7a2f,#e8251a,#fff)}
+.legend .ticks{display:flex;justify-content:space-between}
+.probe{position:absolute;pointer-events:none;background:var(--ink);color:#111;font-size:13px;font-weight:500;padding:3px 8px;border-radius:6px;transform:translate(10px,-130%);display:none;white-space:nowrap}
+aside{background:var(--pan);border-left:1px solid var(--line);overflow-y:auto;padding:18px 20px 28px}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big b{font:600 50px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.big span{color:var(--dim)}
+.chip{font-size:13px;font-weight:500;padding:3px 10px;border-radius:999px;background:#24292e}
+.chip.ok{color:var(--ok)}.chip.bad{color:var(--bad)}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);margin-top:10px}
+.res div{padding:8px 0;border-bottom:1px solid var(--line)}
+.res b{display:block;font-size:19px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.res span{font-size:12px;color:var(--dim)}
+h2{font-size:13px;font-weight:500;color:var(--dim);margin:18px 0 8px;display:flex;justify-content:space-between}
+h2 output{color:var(--ink);font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:38px;border-radius:10px;padding:0 12px}
+.chips button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.chips i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.fam button{flex:1 1 30%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:8px 10px;min-height:56px;text-align:left}
+.fam small{font-size:12px;opacity:.7}
+input[type=range]{width:100%;height:30px;margin:0;accent-color:var(--cct)}
+input[type=number]{width:76px;font:inherit;color:var(--ink);background:#1d2125;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:16px}
+.tg{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--dim)}
+.tg label{display:flex;gap:6px;align-items:center}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cct);outline-offset:2px}
+.spec{font-size:13px;color:var(--dim);margin:6px 0 0}
+.note{font-size:12px;color:var(--dim);margin-top:16px}
+@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.stage{height:62vh}aside{border-left:0}.big b{font-size:40px}.legend .bar{width:150px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <canvas id="gl" aria-label="3D lighting scene; drag to orbit, hover a surface to read illuminance"></canvas>
+    <div class="top">
+      <div><h1>Lighting layout studio</h1><div class="sub">Place fixtures, see the light they deliver. Hover any surface to read it.</div></div>
+      <div class="seg" role="group" aria-label="Display"><button data-m="render" aria-pressed="true">Rendered</button><button data-m="false" aria-pressed="false">False colour</button></div>
+    </div>
+    <div class="seg cams" id="cams" role="group" aria-label="Camera"></div>
+    <div class="legend" id="legend"><span id="legT"></span><div class="bar"></div><div class="ticks" id="ticks"></div></div>
+    <div class="probe" id="probe"></div>
+  </div>
+  <aside>
+    <div class="chips" role="group" aria-label="Project"><button data-s="street">Street</button><button data-s="office">Office</button></div>
+    <h2 style="margin-top:16px" id="resT">Average on the road</h2>
+    <div class="big"><b id="avg">–</b><span id="avgU"></span><span class="chip" id="verdict">–</span></div>
+    <div class="res">
+      <div><b id="min">–</b><span>Minimum</span></div><div><b id="max">–</b><span>Maximum</span></div><div><b id="uni">–</b><span>Avg : min</span></div>
+      <div><b id="pw">–</b><span id="pwL">Watts</span></div><div><b id="en">–</b><span id="enL">–</span></div><div><b id="cnt">–</b><span>Fixtures</span></div>
+    </div>
+    <div id="ctl"></div>
+    <h2>Targets</h2>
+    <div class="tg"><label>Average ≥ <input type="number" id="tAvg" step="any" min="0"></label><label>Avg : min ≤ <input type="number" id="tUni" step="any" min="1"></label></div>
+    <h2>Units</h2>
+    <div class="chips" role="group" aria-label="Units"><button data-u="us">ft · fc</button><button data-u="si">m · lux</button></div>
+    <p class="note">Generic fixture families with modelled candela distributions; the specs are illustrative, not a maker's data. Direct light uses the inverse-square and cosine law with no shadowing; office inter-reflections use a split-flux estimate.</p>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+{
+const $ = s => document.querySelector(s), stage = $('.stage'), canvas = $('#gl');
+const R = Math.PI/180, FT = 3.28084, FC = 10.7639;
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a)/(b - a))); return t*t*(3 - 2*t); };
+
+// ---------- catalogue: generic families, distributions and lumen packages ----------
+const DIST = {   // roadway lobes: azimuth from road axis (toward street), vertical angle of peak, spread, nadir share
+  'Type II':{kind:0, a:12*R, g0:70*R, s:.32, wd:.35}, 'Type III':{kind:0, a:28*R, g0:67*R, s:.34, wd:.3},
+  'Type IV':{kind:0, a:45*R, g0:63*R, s:.36, wd:.25}, 'Type V':{kind:1, g0:55*R, s:.38, wd:.4}};
+const FAM = {
+  cobra:{scene:'street', name:'Cobrahead', note:'Roadway, arm mount', dists:['Type II','Type III','Type IV'], lms:[4000,7000,10000,14000,20000], eff:140, mh:9.1},
+  area:{scene:'street', name:'Area light', note:'Square head, straight arm', dists:['Type III','Type IV','Type V'], lms:[7000,10000,14000,20000], eff:135, mh:9.1},
+  post:{scene:'street', name:'Post-top', note:'Pedestrian, Type V', dists:['Type V'], lms:[3000,4500,6000], eff:120, mh:4.3},
+  down:{scene:'office', name:'Downlight', note:'Recessed, round', beams:[40,60,90], lms:[1000,1500,2000,3000], eff:120},
+  troffer:{scene:'office', name:'2×4 troffer', note:'Recessed panel', lms:[3000,4000,5000], eff:125},
+  pendant:{scene:'office', name:'Linear pendant', note:'8 ft, 70% down / 30% up', lms:[4000,6000,8000], eff:125},
+};
+const CCTS = {street:[2700,3000,4000,5000], office:[2700,3000,3500,4000]};
+const st = {scene:'street', unit:'us', mode:'render', cam:0,
+  street:{fam:'cobra', dist:'Type III', lm:10000, cct:3000, sp:36.6, mh:9.1, arm:1.8, arr:'one', shield:false, tAvg:9.7, tUni:4},
+  office:{fam:'down', beam:60, lm:2000, cct:3500, sp:2.44, ch:2.74, tAvg:323, tUni:1.7}};
+function kelvin(k){ const t = k/100, r = t <= 66 ? 255 : 329.7*Math.pow(t-60, -.1332), g = t <= 66 ? 99.47*Math.log(t) - 161.1 : 288.1*Math.pow(t-60, -.0755);
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5*Math.log(t-10) - 305; return new THREE.Color().setRGB(...[r,g,b].map(v => Math.min(255, Math.max(0, v))/255), THREE.SRGBColorSpace); }
+
+// ---------- photometry: the same candela model in GLSL (rendering) and JS (metrics, probe) ----------
+const MAXF = 64;                                       // 3 vec4 arrays x 64 stays inside WebGL2's minimum 224 fragment uniforms
+const GLSL = `#define MAXF ${MAXF}
+uniform int uN; uniform vec4 uP[MAXF], uK[MAXF], uK2[MAXF];
+float lobe(vec3 d, vec3 al, vec3 fw, float g0, float ph, float s){ vec3 a=sin(g0)*(cos(ph)*al+sin(ph)*fw)-vec3(0.,cos(g0),0.); float c=acos(clamp(dot(d,a),-1.,1.)); return exp(-c*c/(2.*s*s)); }
+float inten(int i, vec3 d){                       // candela toward unit direction d
+  vec4 k=uK[i], q=uK2[i]; float dn=-d.y;
+  if(k.x>1.5) return (dn>0. ? pow(dn,k.y) : k.z*(-dn))*k.w;      // cosine-power down, Lambertian up
+  if(dn<=0.) return 0.;
+  float y=uP[i].w, g=acos(dn), I; vec3 al=vec3(cos(y),0.,sin(y)), fw=vec3(-sin(y),0.,cos(y));
+  if(k.x<.5){ I=lobe(d,al,fw,q.x,k.y,q.y)+lobe(d,al,fw,q.x,3.14159265-k.y,q.y)+q.z*exp(-g*g/.5); I*=mix(1.,.15,q.w*smoothstep(0.,.25,-dot(d,fw))); }
+  else I=exp(-(g-q.x)*(g-q.x)/(2.*q.y*q.y))+q.z*exp(-g*g/.5);
+  return I*smoothstep(0.,.12,dn)*k.w;                              // full cutoff at the horizon
+}
+float illum(vec3 p, vec3 n){ float E=0.; for(int i=0;i<MAXF;i++){ if(i>=uN) break; vec3 v=p-uP[i].xyz; float d2=max(dot(v,v),.04); vec3 d=v*inversesqrt(d2); E+=inten(i,d)*max(dot(n,-d),0.)/d2; } return E; }`;
+function intenJS(f, d){
+  const dn = -d[1];
+  if (f.kind === 2) return (dn > 0 ? dn**f.n : f.up*(-dn))*f.I0;
+  if (dn <= 0) return 0;
+  const al = [Math.cos(f.yaw),0,Math.sin(f.yaw)], fw = [-Math.sin(f.yaw),0,Math.cos(f.yaw)], g = Math.acos(Math.min(1, dn)), dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const lobe = ph => { const sg = Math.sin(f.g0), a = [sg*(Math.cos(ph)*al[0]+Math.sin(ph)*fw[0]), -Math.cos(f.g0), sg*(Math.cos(ph)*al[2]+Math.sin(ph)*fw[2])], c = Math.acos(Math.max(-1, Math.min(1, dot(d,a)))); return Math.exp(-c*c/(2*f.s*f.s)); };
+  let I = f.kind === 0 ? (lobe(f.a) + lobe(Math.PI - f.a) + f.wd*Math.exp(-g*g/.5))*(1 - .85*f.sh*ss(0, .25, -dot(d,fw)))
+                       : Math.exp(-((g-f.g0)**2)/(2*f.s*f.s)) + f.wd*Math.exp(-g*g/.5);
+  return I*ss(0, .12, dn)*f.I0;
+}
+const norm = {};
+function normalise(f, lumens){                       // scale so the downward distribution integrates to the fixture's lumens
+  const key = [f.kind, f.a, f.g0, f.s, f.wd].join(); if (!norm[key]){ let sum = 0; const t = {...f, yaw:0, I0:1, up:0, sh:0};   // unshielded: a shield absorbs, it doesn't redirect
+    for (let i=0;i<48;i++) for (let j=0;j<96;j++){ const g = (i+.5)/48*Math.PI/2, p = (j+.5)/96*Math.PI*2;
+      sum += intenJS(t, [Math.sin(g)*Math.cos(p), -Math.cos(g), Math.sin(g)*Math.sin(p)])*Math.sin(g)*(Math.PI/2/48)*(Math.PI*2/96); }
+    norm[key] = sum; }
+  return lumens/norm[key];
+}
+function illumJS(fx, p, n, amb){ let E = amb; for (const f of fx){ const v = [p[0]-f.x, p[1]-f.y, p[2]-f.z], d2 = Math.max(.04, v[0]**2+v[1]**2+v[2]**2), l = Math.sqrt(d2), d = v.map(c => c/l);
+  E += intenJS(f, d)*Math.max(0, -(n[0]*d[0]+n[1]*d[1]+n[2]*d[2]))/d2; } return E; }
+
+// ---------- renderer and the one material every surface uses ----------
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, .1, 600);
+const controls = new OrbitControls(camera, canvas); controls.enableDamping = true; controls.maxPolarAngle = 1.53;
+const U = {uN:{value:0}, uP:{value:Array.from({length:MAXF}, () => new THREE.Vector4())}, uK:{value:Array.from({length:MAXF}, () => new THREE.Vector4())},
+  uK2:{value:Array.from({length:MAXF}, () => new THREE.Vector4())}, uCct:{value:new THREE.Color()}, uExp:{value:12}, uAmb:{value:0}, uMode:{value:0}, uMoon:{value:.02}, uDisp:{value:1}, uMax:{value:3}};
+function photo(hex, o = {}){ return new THREE.ShaderMaterial({uniforms:{...U, uAlb:{value:new THREE.Color(hex)}, uCalc:{value:o.calc ? 1 : 0}, uKind:{value:o.kind || 0}}, side:o.side ?? THREE.FrontSide,
+  vertexShader:`varying vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader:GLSL+`
+    uniform vec3 uAlb,uCct; uniform float uExp,uAmb,uMode,uMoon,uDisp,uMax,uCalc,uKind; varying vec3 vW,vN;
+    float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    vec3 ramp(float t){ vec3 c[8]=vec3[8](vec3(.04,.1,.36),vec3(.11,.44,.82),vec3(.15,.76,.69),vec3(.61,.88,.36),vec3(1.,.82,.25),vec3(1.,.48,.18),vec3(.91,.15,.1),vec3(1.));
+      t=clamp(t,0.,1.)*7.; int i=int(min(floor(t),6.)); return mix(c[i],c[i+1],t-float(i)); }
+    void main(){ vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.); vec3 alb=uAlb, glow=vec3(0.);
+      if(uKind==1.){ float z=abs(vW.z); alb*=.85+.3*hsh(floor(vW.xz*8.));                       // asphalt, US double yellow, white edge lines
+        if(abs(z-.12)<.06) alb=vec3(.62,.48,.1); if(abs(z-3.45)<.07) alb=vec3(.72); }
+      if(uKind==2.){ vec2 f=vec2(abs(n.x)>.5?vW.z:vW.x, vW.y); vec2 c=floor(f/vec2(3.2,3.4)), r=fract(f/vec2(3.2,3.4));   // facade windows
+        if(f.y>1. && r.x>.3 && r.x<.7 && r.y>.3 && r.y<.75){ alb=vec3(.05,.06,.08); if(hsh(c+floor(vW.x/40.))>.78) glow=vec3(1.,.72,.42)*.22; } }
+      float E=illum(vW,n)+uAmb; vec3 col;
+      if(uMode>.5 && uCalc>.5) col=ramp(log(1.+E*uDisp)/log(1.+uMax));
+      else { col=alb*uCct*E/uExp + alb*uMoon + glow; if(uMode>.5) col*=.3; }
+      gl_FragColor=vec4(col,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`}); }
+
+// ---------- worlds (metres) ----------
+const world = new THREE.Group(), fixGroup = new THREE.Group(); scene.add(world, fixGroup);
+const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); world.add(m); return m; };
+let calcMeshes = [];
+const ROAD = 3.66, WALK = 2.4;                          // 24 ft roadway, 8 ft sidewalks
+function buildStreet(){
+  const road = photo('#3a3b3e', {calc:1, kind:1}), walk = photo('#8d8a84', {calc:1}), bld = photo('#6e6a66', {kind:2}), grass = photo('#2d3a2a');
+  calcMeshes = [box(180, .02, ROAD*2, road, 0, 0, 0)];
+  for (const s of [1,-1]){ calcMeshes.push(box(180, .15, WALK, walk, 0, .075, s*(ROAD + WALK/2))); box(180, .04, 3, grass, 0, .02, s*(ROAD + WALK + 1.5));
+    for (let x=-84;x<90;x+=14 + (x*7 % 5)){ const h = 7 + (Math.abs(x*13) % 9), w = 11 + (Math.abs(x) % 3); box(w, h, 10, bld, x, h/2, s*(ROAD + WALK + 3 + 5)); } }
+  const carM = photo('#38506b'), carM2 = photo('#7a2c25');
+  for (const [x, z, m] of [[-8, -1.8, carM], [14, 1.8, carM2]]){ box(4.6, .75, 1.85, m, x, .55, z); box(2.4, .55, 1.7, m, x - .2, 1.2, z); }
+  scene.background = new THREE.Color('#07090d'); U.uExp.value = 12; U.uMoon.value = .02; U.uAmb.value = 0;
+}
+function buildOffice(){
+  const o = st.office, W = 12.2, L = 9.15, H = o.ch, wall = photo('#c9c4bc', {side:THREE.BackSide}), floor = photo('#5d6570', {calc:1}), ceil = photo('#e6e6e3', {side:THREE.BackSide});
+  const room = new THREE.Mesh(new THREE.BoxGeometry(W, H, L), [wall, wall, ceil, floor, wall, wall]); room.position.y = H/2; world.add(room);   // inward faces only: a dollhouse from outside
+  floor.side = THREE.BackSide; calcMeshes = [room];
+  const desk = photo('#9a8064', {calc:1}), dark = photo('#1c1e22');
+  for (let i=0;i<4;i++) for (let j=0;j<3;j++){ const x = -4.2 + i*2.8, z = -2.6 + j*2.6;
+    for (const s of [-1,1]){ calcMeshes.push(box(1.6, .04, .8, desk, x, .74, z + s*.42)); box(.55, .34, .04, dark, x, .95, z + s*.12); box(.05, .72, .7, dark, x + .78, .36, z + s*.42); } }
+  scene.background = new THREE.Color('#141619'); U.uExp.value = 600; U.uMoon.value = .01;
+}
+
+// ---------- fixtures: photometric sources + their visible bodies ----------
+let fx = [];
+const bodyM = new THREE.MeshBasicMaterial({color:'#2a2d31'}), trimM = new THREE.MeshBasicMaterial({color:'#d9d9d6'}), lensM = new THREE.MeshBasicMaterial({color:'#fff'});
+const glowTex = (() => { const c = Object.assign(document.createElement('canvas'), {width:64, height:64}), g = c.getContext('2d'), r = g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.25, 'rgba(255,255,255,.25)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
+const glowM = new THREE.SpriteMaterial({map:glowTex, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true});
+const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; fixGroup.add(m); return m; };
+function layout(){
+  fixGroup.clear(); fx = [];
+  if (st.scene === 'street'){
+    const s = st.street, F = FAM[s.fam], D = DIST[s.dist], poles = [];
+    for (let x = 0; x < 88; x += s.sp) for (const sx of x ? [x, -x] : [0]){
+      if (s.arr !== 'stag' || Math.round(Math.abs(sx)/s.sp) % 2 === 0) poles.push([sx, -1]);
+      if (s.arr === 'opp' || (s.arr === 'stag' && Math.round(Math.abs(sx)/s.sp) % 2 === 1)) poles.push([sx, 1]); }
+    const arm = s.fam === 'post' ? 0 : s.arm, mh = s.mh;
+    for (const [x, side] of poles){
+      const pz = side*(ROAD + .45), hz = pz - side*arm, yaw = side < 0 ? 0 : Math.PI;
+      const f = {...D, x, y:mh, z:hz, yaw, sh:s.shield ? 1 : 0, n:1, up:0}; f.I0 = normalise(f, s.lm); fx.push(f);
+      const ph = mh - (s.fam === 'post' ? .55 : .2); add(new THREE.CylinderGeometry(.08, .13, ph, 12).translate(0, ph/2, 0), bodyM, x, 0, pz);
+      if (arm) add(new THREE.BoxGeometry(.08, .08, arm).translate(0, 0, -side*arm/2), bodyM, x, mh + .15, pz);
+      const head = s.fam === 'cobra' ? new THREE.SphereGeometry(.4, 20, 12).scale(.6, .28, 1) : s.fam === 'area' ? new THREE.BoxGeometry(.55, .12, .55) : new THREE.CylinderGeometry(.22, .28, .7, 20);
+      add(head, bodyM, x, mh + (s.fam === 'post' ? .2 : .1), hz);
+      add(s.fam === 'post' ? new THREE.CylinderGeometry(.2, .2, .45, 20) : new THREE.PlaneGeometry(.42, s.fam === 'cobra' ? .55 : .42).rotateX(Math.PI/2), lensM, x, mh + (s.fam === 'post' ? .25 : .03), hz);
+      const sp = new THREE.Sprite(glowM); sp.position.set(x, mh - .1, hz); sp.scale.setScalar(1.2 + s.lm/12000); fixGroup.add(sp);
+    }
+  } else {
+    const o = st.office, F = FAM[o.fam], W = 12.2, L = 9.15, H = o.ch, nx = Math.max(1, Math.round(W/(o.fam === 'pendant' ? 2.9 : o.sp))), nz = Math.max(1, Math.round(L/o.sp));
+    let tot = 0;
+    for (let i=0;i<nx;i++) for (let j=0;j<nz;j++){
+      const x = -W/2 + (i + .5)*W/nx, z = -L/2 + (j + .5)*L/nz;
+      if (o.fam === 'pendant'){
+        const y = H - .45, down = .7*o.lm, up = .3*o.lm;                  // three point sources approximate the 8 ft body
+        for (const dx of [-.8, 0, .8]){ const f = {kind:2, n:1, x:x + dx, y, z, yaw:0, up:up/down}; f.I0 = down/3/Math.PI; fx.push(f); }
+        add(new THREE.BoxGeometry(2.44, .07, .1), bodyM, x, y + .02, z); add(new THREE.PlaneGeometry(2.4, .07).rotateX(Math.PI/2), lensM, x, y - .016, z); add(new THREE.PlaneGeometry(2.4, .07).rotateX(-Math.PI/2), lensM, x, y + .056, z);
+        for (const dx of [-1, 1]) add(new THREE.CylinderGeometry(.004, .004, .45), trimM, x + dx, H - .22, z);
+      } else {
+        const n = o.fam === 'down' ? Math.log(.5)/Math.log(Math.cos(o.beam/2*R)) : 1.2;
+        const f = {kind:2, n, x, y:H - .01, z, yaw:0, up:0}; f.I0 = o.lm*(n + 1)/(2*Math.PI); fx.push(f);       // ∫cosⁿ dΩ = 2π/(n+1)
+        if (o.fam === 'down'){ add(new THREE.CylinderGeometry(.11, .11, .01, 24), trimM, x, H - .005, z); add(new THREE.CircleGeometry(.08, 24).rotateX(Math.PI/2), lensM, x, H - .012, z); }
+        else { add(new THREE.BoxGeometry(.61, .01, 1.22), trimM, x, H - .005, z); add(new THREE.PlaneGeometry(.56, 1.17).rotateX(Math.PI/2), lensM, x, H - .012, z); }
+      }
+      tot += o.lm;
+    }
+    const area = 2*(W*L + (W + L)*H), rho = .45; U.uAmb.value = tot*.85*rho/(area*(1 - rho));                      // split-flux inter-reflection estimate
+  }
+  U.uN.value = Math.min(MAXF, fx.length);
+  fx.slice(0, MAXF).forEach((f,i) => { U.uP.value[i].set(f.x, f.y, f.z, f.yaw); U.uK.value[i].set(f.kind, f.kind === 2 ? f.n : f.a || 0, f.up || 0, f.I0); U.uK2.value[i].set(f.g0 || 0, f.s || 1, f.wd || 0, f.sh || 0); });
+  const c = kelvin(st[st.scene].cct), ref = kelvin(4000); const w = [c.r/ref.r, c.g/ref.g, c.b/ref.b], lum = .2126*w[0] + .7152*w[1] + .0722*w[2]; U.uCct.value.setRGB(...w.map(v => v/lum));   // white-balanced at 4000 K
+  lensM.color.copy(U.uCct.value).multiplyScalar(4); glowM.color.copy(U.uCct.value);
+  document.documentElement.style.setProperty('--cct', '#' + c.getHexString());
+  metrics();
+}
+
+// ---------- results ----------
+const disp = lux => st.unit === 'us' ? lux/FC : lux, lenU = () => st.unit === 'us' ? 'ft' : 'm', illU = () => st.unit === 'us' ? 'fc' : 'lux';
+const fmt = v => v >= 100 ? Math.round(v).toLocaleString() : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+function metrics(){
+  const s = st[st.scene], pts = [];
+  if (st.scene === 'street'){ const x0 = 0, x1 = s.arr === 'stag' ? 2*s.sp : s.sp;   // one repeating cycle between poles
+    for (let x = x0 + .25; x < Math.min(x1, 80); x += .5) for (let z = -ROAD + .25; z < ROAD; z += .5) pts.push([x, 0, z]); }
+  else for (let x = -5.5; x <= 5.5; x += .5) for (let z = -3.95; z <= 3.95; z += .5) pts.push([x, .76, z]);
+  const E = pts.map(p => illumJS(fx, p, [0,1,0], U.uAmb.value)), avg = E.reduce((a,b) => a+b, 0)/E.length, min = Math.min(...E), max = Math.max(...E), uni = avg/Math.max(min, 1e-3);
+  const ok = avg >= s.tAvg, okU = uni <= s.tUni, v = $('#verdict');
+  v.textContent = ok && okU ? 'Meets targets' : !ok ? 'Below target' : 'Uniformity fails'; v.className = 'chip ' + (ok && okU ? 'ok' : 'bad');
+  $('#avg').textContent = fmt(disp(avg)); $('#avgU').textContent = illU(); $('#min').textContent = fmt(disp(min)); $('#max').textContent = fmt(disp(max)); $('#uni').textContent = uni > 99 ? '>99' : uni.toFixed(1) + ' : 1';
+  const F = FAM[s.fam], watts = s.lm/F.eff, n = st.scene === 'street' ? fx.length : fx.length/(s.fam === 'pendant' ? 3 : 1);
+  $('#cnt').textContent = Math.round(n); $('#pw').textContent = Math.round(watts) + ' W'; $('#pwL').textContent = 'Per fixture';
+  if (st.scene === 'street'){ $('#en').textContent = Math.round(watts*4.1) + ' kWh'; $('#enL').textContent = 'Per pole a year, 4,100 h'; $('#resT').textContent = 'Average on the road'; }
+  else { const a = 12.2*9.15, lpd = watts*n/(st.unit === 'us' ? a*FT*FT : a); $('#en').textContent = lpd.toFixed(st.unit === 'us' ? 2 : 1); $('#enL').textContent = st.unit === 'us' ? 'W/ft² (LPD)' : 'W/m² (LPD)'; $('#resT').textContent = 'Average on the desks (30 in)'; }
+}
+
+// ---------- panel ----------
+const ctl = $('#ctl');
+function chips(title, opts, cur, set, cls = ''){ const h = document.createElement('h2'); h.textContent = title; const d = document.createElement('div'); d.className = 'chips ' + cls;
+  for (const [id, label, sub, dot] of opts){ const b = document.createElement('button'); b.setAttribute('aria-pressed', id === cur);
+    if (dot){ const i = document.createElement('i'); i.style.background = dot; b.append(i); } b.append(label); if (sub) b.append(Object.assign(document.createElement('small'), {textContent:sub}));
+    b.onclick = () => { set(id); refresh(); }; d.append(b); }
+  ctl.append(h, d); }
+function slider(title, min, max, step, get, set, unit = 'len'){ const h = document.createElement('h2'), o = document.createElement('output'), r = document.createElement('input');
+  Object.assign(r, {type:'range', min, max, step, value:get()}); r.setAttribute('aria-label', title); h.append(title, o);
+  const show = () => o.textContent = unit === 'len' ? (st.unit === 'us' ? (get()*FT).toFixed(0) + ' ft' : get().toFixed(1) + ' m') : get();
+  r.oninput = () => { set(+r.value); show(); layout(); }; show(); ctl.append(h, r); }
+function panel(){
+  ctl.textContent = ''; const s = st[st.scene], F = FAM[s.fam];
+  chips('Fixture', Object.entries(FAM).filter(([,f]) => f.scene === st.scene).map(([id,f]) => [id, f.name, f.note]), s.fam, id => { s.fam = id; const G = FAM[id];
+    if (G.dists && !G.dists.includes(s.dist)) s.dist = G.dists[0]; if (!G.lms.includes(s.lm)) s.lm = G.lms[Math.floor(G.lms.length/2)]; if (G.mh) s.mh = G.mh; if (id === 'pendant') s.sp = Math.max(2, s.sp); }, 'fam');
+  if (F.dists) chips('Distribution', F.dists.map(d => [d, d]), s.dist, d => s.dist = d);
+  if (F.beams) chips('Beam angle', F.beams.map(b => [b, b + '°']), s.beam, b => s.beam = b);
+  chips('Lumens per fixture', F.lms.map(l => [l, l.toLocaleString() + ' lm']), s.lm, l => s.lm = l);
+  chips('Colour temperature', CCTS[st.scene].map(k => [k, k + ' K', '', '#' + kelvin(k).getHexString()]), s.cct, k => s.cct = k);
+  if (st.scene === 'street'){
+    slider('Pole spacing', 15, 60, .5, () => s.sp, v => s.sp = v);
+    slider('Mounting height', s.fam === 'post' ? 3 : 6, s.fam === 'post' ? 6 : 12.2, .1, () => s.mh, v => s.mh = v);
+    if (s.fam !== 'post') slider('Arm length', .3, 3, .1, () => s.arm, v => s.arm = v);
+    chips('Arrangement', [['one','One side'],['stag','Staggered'],['opp','Opposite']], s.arr, a => s.arr = a);
+    if (s.fam !== 'post') chips('House-side shield', [[false,'Off'],[true,'On']], s.shield, v => s.shield = v);
+  } else {
+    slider(s.fam === 'pendant' ? 'Row spacing' : 'Grid spacing', s.fam === 'pendant' ? 2 : 1.5, 4, .05, () => s.sp, v => s.sp = v);
+    slider('Ceiling height', 2.6, 4.3, .05, () => s.ch, v => { s.ch = v; world.clear(); buildOffice(); });
+  }
+  $('#tAvg').value = +disp(s.tAvg).toFixed(st.unit === 'us' ? 2 : 0); $('#tUni').value = s.tUni;
+  document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === st.scene));
+  document.querySelectorAll('[data-u]').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === st.unit));
+  cams();
+}
+const CAMS = {street:[['Aerial',[-36,24,-1],[22,0,0]],['Driver',[-36,1.3,-1.8],[20,1.2,-1.8]],['Sidewalk',[-12,1.7,-4.9],[18,2,-1]]],
+  office:[['Dollhouse',[14,8.5,15],[0,.8,0]],['Plan',[0,20,.01],[0,0,0]],['Desk',[-5.2,1.25,-3.6],[3,.9,1.5]]]};
+let fly = null;
+function cams(){ const c = $('#cams'); c.textContent = '';
+  CAMS[st.scene].forEach(([n, p, t], i) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', i === st.cam);
+    b.onclick = () => { st.cam = i; fly = [p, t]; cams(); }; c.append(b); }); }
+function legend(){
+  const max = st.scene === 'street' ? (st.unit === 'us' ? 3 : 30) : (st.unit === 'us' ? 80 : 850);
+  U.uMax.value = max; U.uDisp.value = st.unit === 'us' ? 1/FC : 1;
+  $('#legend').style.display = st.mode === 'false' ? 'block' : 'none'; $('#legT').textContent = 'Illuminance, ' + illU();
+  $('#ticks').replaceChildren(...[0, .25, .5, .75, 1].map(t => Object.assign(document.createElement('span'), {textContent:fmt(Math.expm1(t*Math.log1p(max)))})));
+}
+function refresh(){ panel(); layout(); legend(); }
+function setScene(sc){ st.scene = sc; st.cam = 0; world.clear(); sc === 'street' ? buildStreet() : buildOffice(); fly = CAMS[sc][0].slice(1); camera.position.set(...fly[0]); controls.target.set(...fly[1]); refresh(); }
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => setScene(b.dataset.s));
+document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { st.unit = b.dataset.u; refresh(); });
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { st.mode = b.dataset.m; U.uMode.value = st.mode === 'false' ? 1 : 0;
+  document.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === b)); legend(); });
+$('#tAvg').onchange = e => { st[st.scene].tAvg = st.unit === 'us' ? +e.target.value*FC : +e.target.value; metrics(); };
+$('#tUni').onchange = e => { st[st.scene].tUni = Math.max(1, +e.target.value); metrics(); };
+controls.addEventListener('start', () => fly = null);
+
+// ---------- probe: illuminance under the cursor ----------
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), probe = $('#probe');
+canvas.addEventListener('pointermove', e => { const r = canvas.getBoundingClientRect(); ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ptr, camera);
+  const h = ray.intersectObjects(calcMeshes)[0]; probe.style.display = h ? 'block' : 'none'; if (!h) return;
+  const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(ray.ray.direction) > 0) n.negate();
+  probe.textContent = fmt(disp(illumJS(fx, h.point.toArray(), n.toArray(), U.uAmb.value))) + ' ' + illU(); probe.style.left = e.clientX - r.left + 'px'; probe.style.top = e.clientY - r.top + 'px'; });
+canvas.addEventListener('pointerleave', () => probe.style.display = 'none');
+
+// ---------- go ----------
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(stage);
+setScene('street');
+const fp = new THREE.Vector3(), ft = new THREE.Vector3();
+renderer.setAnimationLoop(() => { if (fly){ camera.position.lerp(fp.set(...fly[0]), .08); controls.target.lerp(ft.set(...fly[1]), .08); if (camera.position.distanceTo(fp) < .05) fly = null; }
+  controls.update(); renderer.render(scene, camera); });
+}
+</script>
+</body>
+</html>
